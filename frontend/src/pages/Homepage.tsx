@@ -974,7 +974,7 @@ export default function Homepage() {
         onShopAll={shopAccessories}
       />
 
-      <div style={{ marginTop: 32 }}><Gallery/></div>
+      <div style={{ background: '#fff', paddingTop: 32 }}><Gallery/></div>
 
       <InstagramStrip handle="@plugwalkstudio" profileUrl="https://www.instagram.com/plugwalk.studio?stkn=MXE5bHNucTNraHY0OA==" limit={12} />
       <AppDownload />

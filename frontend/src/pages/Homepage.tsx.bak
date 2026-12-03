@@ -20,11 +20,12 @@ import AccessoriesSection from '../components/home/AccessoriesSection';
 import StoreLocator from '../components/home/StoreLocator';
 import AppDownload from '../components/home/AppDownload';
 import ChatbotWidget from '../components/home/ChatbotWidget';
+import { useGridColumns } from '../hooks/useGridColumns';
 
 import { readUser, ANNOUNCEMENTS } from '../constants/theme';
 import type { Product, HomepageReview, User } from '../constants/theme';
 
-const PRODUCTS_PER_PAGE = 8;
+const MAX_ROWS = 3;
 interface CategoryNode { id: string; name: string; slug: string; sort_order?: number; }
 interface CategoryTree {
   men:   { footwear: CategoryNode[]; clothing: CategoryNode[]; accessories: CategoryNode[] };
@@ -356,6 +357,8 @@ export default function Homepage() {
   const navigate       = useNavigate();
   const [searchParams] = useSearchParams();
   const gridRef        = useRef<HTMLDivElement>(null);
+  const gridCols       = useGridColumns();
+  const PRODUCTS_PER_PAGE = gridCols * MAX_ROWS;
 
   const [user, setUser]               = useState<User | null>(readUser);
   const [products, setProducts]       = useState<Product[]>([]);
@@ -606,7 +609,7 @@ export default function Homepage() {
   if (sortBy === 'price_desc') filtered = [...filtered].sort((a,b) => Number(b.price) - Number(a.price));
   if (sortBy === 'newest')     filtered = [...filtered].sort((a,b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime());
 
-  useEffect(() => { setPage(1); }, [activeCategory, search, selectedSizes, selectedColors]);
+  useEffect(() => { setPage(1); }, [activeCategory, search, selectedSizes, selectedColors, PRODUCTS_PER_PAGE]);
   useEffect(() => { setCategory('all'); setPage(1); setSelectedSizes([]); setSelectedColors([]); }, [genderFilter, departmentFilter]);
 
   const totalPages = Math.ceil(filtered.length / PRODUCTS_PER_PAGE);

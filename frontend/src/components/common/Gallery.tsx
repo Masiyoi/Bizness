@@ -12,7 +12,7 @@ const GALLERY_IMAGES = [
 ];
 export default function Gallery() {
   return (
-    <div style={{ marginTop: 8, marginBottom: 24 }}>
+    <div style={{ background: '#fff', paddingTop: 8, paddingBottom: 24 }}>
       <div style={{ textAlign: 'center', marginBottom: 24 }}>
         <h2 style={{
           fontFamily: "'Playfair Display',serif", fontWeight: 800,
@@ -31,7 +31,7 @@ export default function Gallery() {
       <div className="lp-gallery-grid" style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(4, 1fr)',
-        gap: 4,
+        gap: 0,
       }}>
         {GALLERY_IMAGES.map((src, i) => (
           <div key={i} style={{ aspectRatio: '3/4', overflow: 'hidden', background: '#f2f2f2' }}>
