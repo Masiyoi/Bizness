@@ -1,6 +1,8 @@
 // src/components/home/AccessoriesSection.tsx
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import ProductCard from './ProductCard';
+import GridPager from './GridPager';
+import { useGridColumns } from '../../hooks/useGridColumns';
 import type { Product } from '../../constants/theme';
 
 type Gender = 'men' | 'women';
@@ -22,7 +24,7 @@ interface AccessoriesSectionProps {
   onShopAll:        (gender: Gender) => void;
 }
 
-const VISIBLE_COUNT = 8;
+const MAX_ROWS = 3;
 
 const css = `
   .ac-section { padding: clamp(32px,5vw,72px) clamp(20px,5%,80px) clamp(40px,6vw,80px); background: #fff; border-top: 1px solid rgba(0,0,0,0.10); }
@@ -50,6 +52,9 @@ export default function AccessoriesSection({
 }: AccessoriesSectionProps) {
   const [gender, setGender]       = useState<Gender>('women');
   const [activeSub, setActiveSub] = useState('all');
+  const [page, setPage]           = useState(1);
+  const cols    = useGridColumns();
+  const perPage = cols * MAX_ROWS;
 
   const subcats = categoryTree?.[gender]?.accessories ?? [];
 
@@ -59,10 +64,12 @@ export default function AccessoriesSection({
         p.category_department === 'accessories' &&
         p.category_gender === gender &&
         (activeSub === 'all' || p.category_slug === activeSub)
-      )
-      .slice(0, VISIBLE_COUNT);
+      );
   }, [products, gender, activeSub]);
 
+  const totalPages = Math.ceil(filtered.length / perPage);
+  const paginated  = filtered.slice((page - 1) * perPage, page * perPage);
+  useEffect(() => { setPage(1); }, [gender, activeSub, perPage]);
   const switchGender = (g: Gender) => { setGender(g); setActiveSub('all'); };
 
   return (
@@ -102,7 +109,7 @@ export default function AccessoriesSection({
         <p className="ac-empty">No accessories here yet, check back soon.</p>
       ) : (
         <div className="ac-grid">
-          {filtered.map(product => (
+          {paginated.map(product => (
             <ProductCard
               key={product.id}
               product={product}
@@ -115,6 +122,7 @@ export default function AccessoriesSection({
           ))}
         </div>
       )}
+      <GridPager currentPage={page} totalPages={totalPages} onChange={setPage} />
     </section>
   );
 }
