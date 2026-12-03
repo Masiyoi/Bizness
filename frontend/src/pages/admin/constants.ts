@@ -175,7 +175,7 @@ export const defaultDateRange = (): DateRange => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Navigation tabs (source of truth for sidebar + mobile drawer)
 // ─────────────────────────────────────────────────────────────────────────────
-export type Tab = 'overview' | 'analytics' | 'products' | 'orders' | 'customers' | 'discounts' | 'reviews' | 'members' | 'reports' | 'affiliate' | 'activity' | 'gallery';
+export type Tab = 'overview' | 'analytics' | 'products' | 'orders' | 'customers' | 'discounts' | 'reviews' | 'members' | 'reports' | 'affiliate' | 'activity' | 'gallery' | 'subscribers';
 
 export interface NavItem {
   id:    Tab;
@@ -196,4 +196,5 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'affiliate',  icon: '/admin/affiliate-marketing.png', label: 'Affiliate'  },
   { id: 'activity',   icon: '/admin/activity-log.png',        label: 'Activity'   },
   { id: 'gallery',    icon: '/admin/products.png',            label: 'Gallery'    },
+  { id: 'subscribers', icon: '/admin/customers.png',          label: 'Subscribers' },
 ];
