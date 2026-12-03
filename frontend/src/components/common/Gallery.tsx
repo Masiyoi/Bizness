@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
 const T = {
   navy:  '#000000',
   muted: '#666666',
@@ -11,6 +12,15 @@ const GALLERY_IMAGES = [
   '/gallery/4.jpg',
 ];
 export default function Gallery() {
+  const [images, setImages] = useState<string[]>(GALLERY_IMAGES);
+  useEffect(() => {
+    axios.get('/api/gallery')
+      .then(r => {
+        const urls = Array.isArray(r.data) ? r.data.map((i: { url: string }) => i.url) : [];
+        if (urls.length) setImages(urls);
+      })
+      .catch(() => {});
+  }, []);
   return (
     <div style={{ background: '#fff', paddingTop: 8, paddingBottom: 24 }}>
       <div style={{ textAlign: 'center', marginBottom: 24 }}>
@@ -33,7 +43,7 @@ export default function Gallery() {
         gridTemplateColumns: 'repeat(4, 1fr)',
         gap: 0,
       }}>
-        {GALLERY_IMAGES.map((src, i) => (
+        {images.map((src, i) => (
           <div key={i} style={{ aspectRatio: '3/4', overflow: 'hidden', background: '#f2f2f2' }}>
             <img
               src={src}

@@ -26,6 +26,7 @@ import { AdminMembers }     from './components/members/AdminMembers';
 import { ReportsTab }       from './components/reports/ReportsTab';
 import { AffiliateManagement } from './components/affiliate/AffiliateManagement';
 import { ActivityLog } from './components/activity/ActivityLog';
+import { AdminGallery } from './components/gallery/AdminGallery';
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -398,6 +399,9 @@ export default function AdminDashboard() {
                 <AffiliateManagement
                   showToast={(msg, type) => showToast(msg, type as 'ok' | 'err')}
                 />
+              )}
+              {tab === 'gallery' && (
+                <AdminGallery showToast={showToast} />
               )}
               {tab === 'activity' && (
                 <ActivityLog />
