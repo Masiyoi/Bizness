@@ -161,9 +161,11 @@ function Slideshow({ media, productName, stock, jumpToIndex, productId }: {
     axios.get(`/api/image-likes/${productId}`)
       .then(r => { if (!cancelled) setLikeCounts(r.data.counts ?? {}); })
       .catch(() => {});
-    axios.get(`/api/image-likes/${productId}/mine`)
-      .then(r => { if (!cancelled) setLikedImages(new Set<string>(r.data.liked ?? [])); })
-      .catch(() => {});
+    if (localStorage.getItem('user')) {
+      axios.get(`/api/image-likes/${productId}/mine`, { headers: { 'X-Skip-Auth-Redirect': 'true' } })
+        .then(r => { if (!cancelled) setLikedImages(new Set<string>(r.data.liked ?? [])); })
+        .catch(() => {});
+    }
     return () => { cancelled = true; };
   }, [productId]);
   const toggleImageLike = async (url: string) => {
@@ -407,16 +409,16 @@ function Slideshow({ media, productName, stock, jumpToIndex, productId }: {
                         aria-label={likedImages.has(m.src) ? 'Unlike this photo' : 'Like this photo'}
                         aria-pressed={likedImages.has(m.src)}
                         style={{
-                          width:34, height:34, borderRadius:'50%', border:'none', cursor:'pointer',
-                          background: likedImages.has(m.src) ? '#9FD3F7' : '#fff',
+                          width:'auto', height:'auto', padding:0, lineHeight:0, border:'none', cursor:'pointer',
+                          background:'none',
                           display:'flex', alignItems:'center', justifyContent:'center',
-                          boxShadow:'0 2px 8px rgba(0,0,0,0.18)',
-                          transition:'background 0.2s ease',
+                          transition:'transform 0.15s ease',
                         }}
                       >
-                        <svg width="18" height="18" viewBox="0 0 24 24"
+                        <svg width="26" height="26" viewBox="0 0 24 24"
+                          style={{ display:'block', filter:'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}
                           fill={likedImages.has(m.src) ? '#1E3A8A' : 'none'}
-                          stroke={likedImages.has(m.src) ? '#1E3A8A' : '#111'}
+                          stroke="#fff"
                           strokeWidth="2" strokeLinejoin="round">
                           <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
                         </svg>
@@ -652,6 +654,7 @@ function ProductCarouselSection({ title, products, currentId }: { title: string;
   const [cartIds, setCartIds]         = useState<number[]>([]);
   const [wishlistIds, setWishlistIds] = useState<number[]>([]);
   useEffect(() => {
+    if (!localStorage.getItem('user')) return;
     axios.get('/api/cart')
       .then(res => setCartIds(res.data.map((i: any) => i.product_id)))
       .catch(() => {});
@@ -1038,6 +1041,7 @@ function CompleteTheLookGrid({ ids, currentId }: { ids: number[]; currentId: num
   const [cartIds, setCartIds]         = useState<number[]>([]);
   const [wishlistIds, setWishlistIds] = useState<number[]>([]);
   useEffect(() => {
+    if (!localStorage.getItem('user')) return;
     axios.get('/api/cart')
       .then(res => setCartIds(res.data.map((i: any) => i.product_id)))
       .catch(() => {});
@@ -1428,12 +1432,14 @@ export default function ProductDetail() {
 
   // ── Cart / wishlist counts ─────────────────────────────────────────────────
   const fetchCartCount = useCallback(() => {
+    if (!localStorage.getItem('user')) return;
     axios.get('/api/cart')
       .then(res => setCartCount(res.data.reduce((s: number, i: any) => s + i.quantity, 0)))
       .catch(() => {});
   }, []);
 
   const fetchWishlistCount = useCallback(() => {
+    if (!localStorage.getItem('user')) return;
     axios.get('/api/wishlist').then(res => {
       setWishlistCount(res.data.length);
       setInWishlist(res.data.some((i: any) => i.product_id === Number(id)));
@@ -1491,7 +1497,7 @@ export default function ProductDetail() {
 
   // ── Restore selections if item already in cart ─────────────────────────────
   useEffect(() => {
-    if (!id) return;
+    if (!id || !localStorage.getItem('user')) return;
     axios.get('/api/cart').then(res => {
       const item = res.data.find((i: any) => i.product_id === Number(id));
       if (item) {
