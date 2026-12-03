@@ -79,9 +79,9 @@ const renderEmail = ({ preheader, eyebrow, heading, name, paragraphs, buttonLabe
       <p style="margin:0 0 16px;font-size:13px;line-height:1.6;color:#666666;">${note}</p>
       <p style="margin:0;font-size:12px;line-height:1.6;color:#999999;">If the button doesn't work, copy and paste this link into your browser:<br><a href="${buttonUrl}" style="color:#000000;word-break:break-all;">${buttonUrl}</a></p>
     </td></tr>
-    <tr><td align="center" style="background:#fafafa;border-top:1px solid #eeeeee;padding:18px 24px;font-family:${font};">
-      <p style="margin:0;font-size:11px;letter-spacing:1px;color:#999999;">&copy; ${new Date().getFullYear()} Plug Walk &middot; Nairobi, Kenya</p>
-    </td></tr>
+    <tr><td align="center" style="background:#000000;border-top:1px solid #000000;padding:18px 24px;font-family:${font};">
+  <p style="margin:0;font-size:11px;letter-spacing:1px;color:#ffffff;">&copy; ${new Date().getFullYear()} Plug Walk &middot; Nairobi, Kenya</p>
+</td></tr>
   </table>
 </td></tr>
 </table>
