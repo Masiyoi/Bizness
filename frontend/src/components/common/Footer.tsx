@@ -486,7 +486,7 @@ const css = `
   }
   .ft-input:focus { border-color: #111; }
   .ft-input.error { border-color: #c03030; }
-  .ft-input.success { border-color: #2ecc71; }
+  .ft-input.success { border-color: #5bc0eb; }
   .ft-sub-btn {
     background: #111;
     border: 1px solid #111;
@@ -502,11 +502,11 @@ const css = `
     transition: background 0.15s, border-color 0.15s;
   }
   .ft-sub-btn:hover:not(:disabled) { background: #333; border-color: #333; }
-  .ft-sub-btn.success { background: #2ecc71; border-color: #2ecc71; }
+  .ft-sub-btn.success { background: #5bc0eb; border-color: #5bc0eb; }
   .ft-sub-btn:disabled { cursor: not-allowed; opacity: 0.7; }
   .ft-msg { font-size: 12px; margin: 4px 0 0; }
   .ft-msg.error { color: #c03030; }
-  .ft-msg.success { color: #2ecc71; }
+  .ft-msg.success { color: #5bc0eb; }
 
   /* ── Payment logos ── */
   .ft-foot-row {
