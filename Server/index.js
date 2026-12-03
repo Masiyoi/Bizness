@@ -94,6 +94,7 @@ app.use('/api/reviews/media', reviewMediaRoutes);
 app.use('/api/subscribers', subscribersRoutes);
 app.use('/api/instagram', instagramRoutes);
 app.use('/api/discount', discountRoutes);
+app.use('/api/image-likes', require('./routes/imageLikesRoutes'));
 app.use('/api', require('./routes/galleryRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 

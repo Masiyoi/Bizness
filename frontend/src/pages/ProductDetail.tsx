@@ -130,7 +130,8 @@ function Stars({ rating, size = 13 }: { rating: number; size?: number }) {
 // stock = -1 means "selection not made yet, hide overlays"
 // stock =  0 means "genuinely sold out, show overlay"
 // stock >  0 means show low-stock badge if <= 5
-function Slideshow({ media, productName, stock, jumpToIndex }: {
+function Slideshow({ media, productName, stock, jumpToIndex, productId }: {
+  productId:    number;
   media:        { type: 'image' | 'video'; src: string }[];
   productName:  string;
   stock:        number;
@@ -150,6 +151,36 @@ function Slideshow({ media, productName, stock, jumpToIndex }: {
   const [panOffsets, setPanOffsets] = useState<Record<number, { x: number; y: number }>>({});
   const videoRef     = useRef<HTMLVideoElement>(null);
   const mediaBoxRef  = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const [likeCounts, setLikeCounts]   = useState<Record<string, number>>({});
+  const [likedImages, setLikedImages] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let cancelled = false;
+    setLikeCounts({});
+    setLikedImages(new Set());
+    axios.get(`/api/image-likes/${productId}`)
+      .then(r => { if (!cancelled) setLikeCounts(r.data.counts ?? {}); })
+      .catch(() => {});
+    axios.get(`/api/image-likes/${productId}/mine`)
+      .then(r => { if (!cancelled) setLikedImages(new Set<string>(r.data.liked ?? [])); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [productId]);
+  const toggleImageLike = async (url: string) => {
+    const wasLiked = likedImages.has(url);
+    const apply = (liked: boolean) => {
+      setLikedImages(prev => { const n = new Set(prev); if (liked) n.add(url); else n.delete(url); return n; });
+      setLikeCounts(prev => ({ ...prev, [url]: Math.max(0, (prev[url] ?? 0) + (liked ? 1 : -1)) }));
+    };
+    apply(!wasLiked);
+    try {
+      const r = await axios.post('/api/image-likes/toggle', { product_id: productId, image_url: url });
+      setLikeCounts(prev => ({ ...prev, [url]: r.data.count }));
+    } catch (e: any) {
+      apply(wasLiked);
+      if (e.response?.status === 401) navigate('/login');
+    }
+  };
   const MAX_ZOOM  = 3;
   const ZOOM_STEP = 0.5;
 
@@ -364,6 +395,41 @@ function Slideshow({ media, productName, stock, jumpToIndex }: {
                         }}
                       />
                     </button>
+                    <div
+                      onMouseDown={e => e.stopPropagation()}
+                      style={{
+                        position:'absolute', bottom:12, left:12, zIndex:3,
+                        display:'flex', flexDirection:'column', alignItems:'center', gap:4,
+                      }}
+                    >
+                      <button
+                        onClick={e => { e.preventDefault(); e.stopPropagation(); toggleImageLike(m.src); }}
+                        aria-label={likedImages.has(m.src) ? 'Unlike this photo' : 'Like this photo'}
+                        aria-pressed={likedImages.has(m.src)}
+                        style={{
+                          width:34, height:34, borderRadius:'50%', border:'none', cursor:'pointer',
+                          background: likedImages.has(m.src) ? '#9FD3F7' : '#fff',
+                          display:'flex', alignItems:'center', justifyContent:'center',
+                          boxShadow:'0 2px 8px rgba(0,0,0,0.18)',
+                          transition:'background 0.2s ease',
+                        }}
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24"
+                          fill={likedImages.has(m.src) ? '#1E3A8A' : 'none'}
+                          stroke={likedImages.has(m.src) ? '#1E3A8A' : '#111'}
+                          strokeWidth="2" strokeLinejoin="round">
+                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                        </svg>
+                      </button>
+                      <span style={{
+                        background:'rgba(255,255,255,0.92)', color:'#111',
+                        fontFamily:"'Jost',sans-serif", fontSize:10, fontWeight:700,
+                        lineHeight:1, padding:'3px 7px', borderRadius:10,
+                        boxShadow:'0 1px 4px rgba(0,0,0,0.15)',
+                      }}>
+                        {likeCounts[m.src] ?? 0}
+                      </span>
+                    </div>
                   </>
                 )}
               </div>
@@ -1649,6 +1715,7 @@ export default function ProductDetail() {
               productName={product.name}
               stock={slideshowStock}
               jumpToIndex={selectedColorImageIdx}
+              productId={product.id}
             />
           </div>
 
