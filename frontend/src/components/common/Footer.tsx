@@ -227,20 +227,19 @@ export default function Footer() {
   const [status,  setStatus]  = useState<SubscribeStatus>('idle');
   const [message, setMessage] = useState('');
 
-  const handleSubscribe = async () => {
-    const token = localStorage.getItem('token');
-    if (!token) { navigate('/login'); return; }
-    if (!email || !email.includes('@')) {
-      setStatus('error'); setMessage('Please enter a valid email address.'); return;
-    }
-    setStatus('loading'); setMessage('');
-    try {
-      const res = await axios.post('/api/subscribers', { email });
-      setStatus('success'); setMessage(res.data.msg || "You're in."); setEmail('');
-    } catch (err: any) {
-      setStatus('error'); setMessage(err?.response?.data?.msg ?? 'Network error. Try again.');
-    }
-  };
+ const handleSubscribe = async () => {
+  if (!email || !email.includes('@')) {
+    setStatus('error'); setMessage('Please enter a valid email address.'); return;
+  }
+  setStatus('loading'); setMessage('');
+  try {
+    const res = await axios.post('/api/subscribers', { email }, { withCredentials: true });
+    setStatus('success'); setMessage(res.data.msg || "You're in."); setEmail('');
+  } catch (err: any) {
+    if (err?.response?.status === 401) { navigate('/login'); return; }
+    setStatus('error'); setMessage(err?.response?.data?.msg ?? 'Network error. Try again.');
+  }
+};
 
   return (
     <footer className="ft-root">
