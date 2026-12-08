@@ -87,4 +87,126 @@ const sendSubscriberWelcomeEmail = async (email) => {
     text: `Hi there,\n\nThanks for subscribing to the Plug Walk newsletter. You'll be the first to hear about new drops, restocks and offers.\n\nShop now: ${base}\n\nIf you didn't sign up, ignore this email.`,
   });
 };
-module.exports = { sendSubscriberWelcomeEmail };
+// ---------------------------------------------------------------------------
+// Campaign emails: admin-composed product drops and offers
+// ---------------------------------------------------------------------------
+const CAMPAIGN_FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
+const money = (n) => 'KSh ' + Number(n).toLocaleString('en-KE');
+
+const productCell = (p) => `
+<td width="50%" valign="top" style="padding:8px;">
+  <a href="${escapeHtml(p.url)}" style="text-decoration:none;display:block;">
+    ${p.image ? `<img src="${escapeHtml(p.image)}" width="240" alt="${escapeHtml(p.name)}" style="display:block;width:100%;height:auto;border:0;">` : ''}
+    <div style="padding-top:10px;font-family:${CAMPAIGN_FONT};font-size:14px;font-weight:600;color:${THEME.heading};">${escapeHtml(p.name)}</div>
+    <div style="font-family:${CAMPAIGN_FONT};font-size:14px;color:${THEME.accentText};">
+      ${p.salePrice ? `<s style="color:${THEME.faint};">${money(p.price)}</s> &nbsp;${money(p.salePrice)}` : money(p.price)}
+    </div>
+  </a>
+</td>`;
+
+const productGrid = (products) => {
+  const rows = [];
+  for (let i = 0; i < products.length; i += 2) {
+    const pair = products.slice(i, i + 2);
+    rows.push(`<tr>${pair.map(productCell).join('')}${pair.length === 1 ? '<td width="50%"></td>' : ''}</tr>`);
+  }
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows.join('')}</table>`;
+};
+
+const renderCampaignEmail = ({ preheader, eyebrow, heading, intro, products = [], offer, buttonLabel, buttonUrl, unsubscribeUrl }) => {
+  const base = process.env.CLIENT_URL || 'https://plugwalk.co';
+  const font = CAMPAIGN_FONT;
+  const introHtml = escapeHtml(intro || '').replace(/\n/g, '<br>');
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>${escapeHtml(heading)}</title>
+</head>
+<body style="margin:0;padding:0;background:${THEME.pageBg};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader || '')}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${THEME.pageBg};">
+<tr><td align="center" style="padding:32px 16px;">
+  <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background:#ffffff;border:1px solid ${THEME.border};">
+    <tr><td align="center" style="background:${THEME.accent};padding:28px 24px;">
+      <img src="${base}/plugwalk.jpg" width="48" height="48" alt="" style="display:block;border-radius:50%;margin:0 auto 12px;">
+      <div style="font-family:${font};font-size:14px;font-weight:600;letter-spacing:6px;color:${THEME.onAccent};text-transform:uppercase;">Plug Walk</div>
+    </td></tr>
+    <tr><td style="padding:36px 32px 12px;font-family:${font};">
+      <div style="font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:${THEME.accentText};margin-bottom:10px;">${escapeHtml(eyebrow)}</div>
+      <h1 style="margin:0 0 16px;font-size:26px;line-height:1.25;font-weight:700;color:${THEME.heading};">${escapeHtml(heading)}</h1>
+      ${introHtml ? `<p style="margin:0 0 18px;font-size:15px;line-height:1.7;color:${THEME.body};">${introHtml}</p>` : ''}
+      ${offer ? `<div style="border:2px dashed ${THEME.accent};padding:16px;text-align:center;margin:0 0 12px;color:${THEME.heading};font-size:15px;line-height:1.5;">
+        ${offer.text ? escapeHtml(offer.text) : ''}${offer.text && offer.code ? '<br>' : ''}${offer.code ? `<strong style="font-size:22px;letter-spacing:3px;">${escapeHtml(offer.code)}</strong>` : ''}
+      </div>` : ''}
+    </td></tr>
+    ${products.length ? `<tr><td style="padding:0 24px;">${productGrid(products)}</td></tr>` : ''}
+    <tr><td align="center" style="padding:24px 32px 32px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td align="center" bgcolor="${THEME.accent}" style="background:${THEME.accent};">
+          <a href="${escapeHtml(buttonUrl || base)}" style="display:inline-block;padding:16px 40px;font-family:${font};font-size:12px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:${THEME.onAccent};text-decoration:none;">${escapeHtml(buttonLabel || 'Shop now')} &rarr;</a>
+        </td>
+      </tr></table>
+    </td></tr>
+    <tr><td align="center" style="background:${THEME.accent};padding:18px 24px;font-family:${font};">
+      <p style="margin:0 0 6px;font-size:11px;letter-spacing:1px;color:${THEME.onAccent};">&copy; ${new Date().getFullYear()} Plug Walk &middot; Nairobi, Kenya</p>
+      <p style="margin:0;font-size:11px;color:${THEME.onAccent};">You're receiving this because you joined the Plug Walk newsletter. <a href="${escapeHtml(unsubscribeUrl || '#')}" style="color:${THEME.onAccent};text-decoration:underline;">Unsubscribe</a></p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>`;
+};
+
+// Sends to everyone in batches of 100 (Resend batch limit). Returns { sent, failed }.
+const sendCampaign = async (subject, content, subscribers) => {
+  const api = (process.env.API_URL || 'https://bizness.onrender.com').replace(/\/+$/, '');
+  let sent = 0;
+  let failed = 0;
+  for (let i = 0; i < subscribers.length; i += 100) {
+    const chunk = subscribers.slice(i, i + 100);
+    const payload = chunk.map((s) => {
+      const unsub = `${api}/api/subscribers/unsubscribe?token=${s.unsubscribe_token}`;
+      return {
+        from:    `Plug Walk Studio <${process.env.EMAIL_FROM}>`,
+        to:      s.email,
+        subject,
+        html:    renderCampaignEmail({ ...content, unsubscribeUrl: unsub }),
+        headers: {
+          'List-Unsubscribe':      `<${unsub}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        },
+      };
+    });
+    try {
+      const { error } = await resend.batch.send(payload);
+      if (error) {
+        failed += chunk.length;
+        console.error('[CAMPAIGN] batch error:', error.message || error);
+      } else {
+        sent += chunk.length;
+      }
+    } catch (err) {
+      failed += chunk.length;
+      console.error('[CAMPAIGN] batch threw:', err.message);
+    }
+    await new Promise((r) => setTimeout(r, 600)); // stay under Resend's rate limit
+  }
+  return { sent, failed };
+};
+
+// One-off test send to a single address (the unsubscribe link is inert).
+const sendCampaignTest = async (subject, content, to) => {
+  const { error } = await resend.emails.send({
+    from:    `Plug Walk Studio <${process.env.EMAIL_FROM}>`,
+    to,
+    subject: `[TEST] ${subject}`,
+    html:    renderCampaignEmail({ ...content, unsubscribeUrl: '#' }),
+  });
+  if (error) throw new Error(error.message || 'Resend rejected the test email.');
+};
+
+module.exports = { sendSubscriberWelcomeEmail, renderCampaignEmail, sendCampaign, sendCampaignTest };

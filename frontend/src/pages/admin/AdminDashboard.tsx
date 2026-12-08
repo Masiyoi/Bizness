@@ -28,6 +28,7 @@ import { AffiliateManagement } from './components/affiliate/AffiliateManagement'
 import { ActivityLog } from './components/activity/ActivityLog';
 import { AdminGallery } from './components/gallery/AdminGallery';
 import { AdminSubscribers } from './components/subscribers/AdminSubscribers';
+import { AdminCampaigns } from './components/campaigns/AdminCampaigns';
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -406,6 +407,9 @@ export default function AdminDashboard() {
               )}
               {tab === 'subscribers' && (
                 <AdminSubscribers showToast={showToast} />
+              )}
+              {tab === 'campaigns' && (
+                <AdminCampaigns showToast={showToast} products={products} />
               )}
               {tab === 'activity' && (
                 <ActivityLog />

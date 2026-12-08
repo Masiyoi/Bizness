@@ -19,6 +19,7 @@ const chatRoutes = require('./routes/chatRoutes');
 const reviewMediaRoutes = require('./routes/reviewMediaRoutes');
 const subscribersRoutes = require('./routes/subscribersRoutes');
 const adminSubscribersRoutes = require('./routes/adminSubscribersRoutes');
+const campaignRoutes = require('./routes/campaignRoutes');
 const instagramRoutes = require('./routes/instagramRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const discountRoutes = require('./routes/discountRoutes');
@@ -109,6 +110,7 @@ app.use('/api/push', pushRoutes);
 // Admin-only routes
 app.use('/api', adminRoutes);
 app.use('/api/admin/subscribers', auth, adminOnly, adminSubscribersRoutes);
+app.use('/api/admin/campaigns', auth, adminOnly, campaignRoutes);
 app.use('/api/admin', auth, adminOnly, analyticsRoutes);
 
 // Categories (public)
