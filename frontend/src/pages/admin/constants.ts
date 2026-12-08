@@ -196,6 +196,6 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'affiliate',  icon: '/admin/affiliate-marketing.png', label: 'Affiliate'  },
   { id: 'activity',   icon: '/admin/activity-log.png',        label: 'Activity'   },
   { id: 'gallery',    icon: '/admin/gallery.png',             label: 'Gallery'    },
-  { id: 'subscribers', icon: '/admin/subscribers.png',         label: 'Subscribers' },
-  { id: 'campaigns',  icon: '/admin/campaigns.png',           label: 'Campaigns'  },
+  { id: 'subscribers', icon: '/admin/subscribe.png',         label: 'Subscribers' },
+  { id: 'campaigns',  icon: '/admin/campaign.png',           label: 'Campaigns'  },
 ];
