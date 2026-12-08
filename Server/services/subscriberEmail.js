@@ -104,6 +104,36 @@ const productCell = (p) => `
   </a>
 </td>`;
 
+// Same links as the storefront footer. Icons are served from frontend/public/email-icons.
+const SOCIALS = [
+  { key: 'instagram', alt: 'Instagram', href: 'https://www.instagram.com/plugwalkstudio?stkn=MXE5bHNucTNraHY0OA==' },
+  { key: 'tiktok',    alt: 'TikTok',    href: 'https://tiktok.com/@plugwalkstudio' },
+  { key: 'youtube',   alt: 'YouTube',   href: 'https://youtube.com/@plugwalkco?si=D2ct6cKmTSVnDUBU' },
+  { key: 'facebook',  alt: 'Facebook',  href: 'https://www.facebook.com/plugwalkstudio' },
+  { key: 'pinterest', alt: 'Pinterest', href: 'https://pin.it/4CAtrY1jW' },
+  { key: 'whatsapp',  alt: 'WhatsApp',  href: 'https://wa.me/254723831949' },
+  { key: 'email',     alt: 'Email',     href: 'mailto:plugwalkstudio@gmail.com' },
+];
+
+const socialRow = () => {
+  // Must be a public URL; email clients can't reach localhost. Override with EMAIL_ASSET_URL if needed.
+  const assets = (process.env.EMAIL_ASSET_URL || 'https://plugwalk.co').replace(/\/+$/, '');
+  const cells = SOCIALS.map((s) =>
+    `<td style="padding:0 7px;"><a href="${escapeHtml(s.href)}" style="text-decoration:none;"><img src="${assets}/email-icons/${s.key}.png" width="24" height="24" alt="${s.alt}" style="display:block;border:0;width:24px;height:24px;"></a></td>`
+  ).join('');
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:24px auto 0;"><tr>${cells}</tr></table>`;
+};
+
+// Admin-uploaded image or video. Video = still frame + "Watch video" button (email apps can't play video inline).
+const mediaRow = (m) => `
+<tr><td style="padding:0 24px 18px;">
+  <a href="${escapeHtml(m.href)}" style="text-decoration:none;display:block;">
+    <img src="${escapeHtml(m.image)}" width="512" alt="${escapeHtml(m.caption || 'Plug Walk')}" style="display:block;width:100%;height:auto;border:0;">
+  </a>
+  ${m.caption ? `<p style="margin:10px 0 0;font-family:${CAMPAIGN_FONT};font-size:14px;line-height:1.5;color:${THEME.body};">${escapeHtml(m.caption)}</p>` : ''}
+  ${m.type === 'video' ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:12px auto 0;"><tr><td align="center" bgcolor="${THEME.heading}" style="background:${THEME.heading};"><a href="${escapeHtml(m.watchHref)}" style="display:inline-block;padding:12px 28px;font-family:${CAMPAIGN_FONT};font-size:12px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#ffffff;text-decoration:none;">&#9654; Watch video</a></td></tr></table>` : ''}
+</td></tr>`;
+
 const productGrid = (products) => {
   const rows = [];
   for (let i = 0; i < products.length; i += 2) {
@@ -113,7 +143,7 @@ const productGrid = (products) => {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows.join('')}</table>`;
 };
 
-const renderCampaignEmail = ({ preheader, eyebrow, heading, intro, products = [], offer, buttonLabel, buttonUrl, unsubscribeUrl }) => {
+const renderCampaignEmail = ({ preheader, eyebrow, heading, intro, products = [], media = [], offer, buttonLabel, buttonUrl, unsubscribeUrl }) => {
   const base = process.env.CLIENT_URL || 'https://plugwalk.co';
   const font = CAMPAIGN_FONT;
   const introHtml = escapeHtml(intro || '').replace(/\n/g, '<br>');
@@ -142,6 +172,7 @@ const renderCampaignEmail = ({ preheader, eyebrow, heading, intro, products = []
         ${offer.text ? escapeHtml(offer.text) : ''}${offer.text && offer.code ? '<br>' : ''}${offer.code ? `<strong style="font-size:22px;letter-spacing:3px;">${escapeHtml(offer.code)}</strong>` : ''}
       </div>` : ''}
     </td></tr>
+    ${media.map(mediaRow).join('')}
     ${products.length ? `<tr><td style="padding:0 24px;">${productGrid(products)}</td></tr>` : ''}
     <tr><td align="center" style="padding:24px 32px 32px;">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
@@ -149,6 +180,7 @@ const renderCampaignEmail = ({ preheader, eyebrow, heading, intro, products = []
           <a href="${escapeHtml(buttonUrl || base)}" style="display:inline-block;padding:16px 40px;font-family:${font};font-size:12px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:${THEME.onAccent};text-decoration:none;">${escapeHtml(buttonLabel || 'Shop now')} &rarr;</a>
         </td>
       </tr></table>
+      ${socialRow()}
     </td></tr>
     <tr><td align="center" style="background:${THEME.accent};padding:18px 24px;font-family:${font};">
       <p style="margin:0 0 6px;font-size:11px;letter-spacing:1px;color:${THEME.onAccent};">&copy; ${new Date().getFullYear()} Plug Walk &middot; Nairobi, Kenya</p>

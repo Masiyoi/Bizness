@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { T, lbl, inp } from '../../constants';
 import { authH } from '../../utils';
@@ -15,6 +15,53 @@ interface Campaign {
 }
 
 const MAX_PRODUCTS = 8;
+const MAX_MEDIA    = 6;
+
+interface MediaItem {
+  key: string; type: 'image' | 'video'; url: string;
+  caption: string; link: string; name: string;
+}
+interface UploadState { key: string; name: string; pct: number; }
+
+// Small admin-side thumbnail from the Cloudinary URL
+const mediaThumb = (m: MediaItem): string => {
+  if (m.type === 'video') {
+    return m.url
+      .replace('/video/upload/', '/video/upload/so_1,w_160,h_200,c_fill,f_jpg/')
+      .replace(/\.[a-zA-Z0-9]+$/, '.jpg');
+  }
+  if (/\.gif$/i.test(m.url)) return m.url;
+  return m.url.replace('/image/upload/', '/image/upload/w_160,h_200,c_fill,f_auto/');
+};
+
+// Direct browser -> Cloudinary upload with progress (uses a signature from our server)
+const cloudUpload = (
+  file: File, sig: any, kind: 'image' | 'video', onProgress: (pct: number) => void,
+): Promise<any> =>
+  new Promise((resolve, reject) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('api_key', sig.apiKey);
+    fd.append('timestamp', String(sig.timestamp));
+    fd.append('folder', sig.folder);
+    fd.append('signature', sig.signature);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `https://api.cloudinary.com/v1_1/${sig.cloudName}/${kind}/upload`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText);
+        if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+        else reject(new Error(data?.error?.message || 'Upload failed'));
+      } catch {
+        reject(new Error('Upload failed'));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Network error during upload'));
+    xhr.send(fd);
+  });
 
 const pickUrl = (v: any): string =>
   !v ? '' : typeof v === 'string' ? v : v.url || v.secure_url || v.image_url || '';
@@ -52,10 +99,56 @@ export function AdminCampaigns({ showToast, products }: Props) {
   const [busy,        setBusy]        = useState<'' | 'test' | 'send'>('');
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  const [media,   setMedia]   = useState<MediaItem[]>([]);
+  const [uploads, setUploads] = useState<UploadState[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const uploadFiles = async (files: FileList | null) => {
+    const list = files ? Array.from(files) : [];
+    if (fileRef.current) fileRef.current.value = '';
+    if (!list.length) return;
+    if (media.length + uploads.length + list.length > MAX_MEDIA) {
+      showToast(`Max ${MAX_MEDIA} images/videos per email`, 'err');
+      return;
+    }
+    for (const f of list) {
+      const key = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      try {
+        const kind: 'image' | 'video' | null =
+          f.type.startsWith('video/') ? 'video' : f.type.startsWith('image/') ? 'image' : null;
+        if (!kind) throw new Error(`${f.name}: only images and videos are supported`);
+        if (kind === 'image' && f.size > 10 * 1024 * 1024) throw new Error(`${f.name}: images must be under 10 MB`);
+        if (kind === 'video' && f.size > 100 * 1024 * 1024) throw new Error(`${f.name}: videos must be under 100 MB`);
+        setUploads(u => [...u, { key, name: f.name, pct: 0 }]);
+        const sig = (await axios.get('/api/admin/campaigns/upload-signature', authH())).data;
+        const data = await cloudUpload(f, sig, kind, pct =>
+          setUploads(u => u.map(x => (x.key === key ? { ...x, pct } : x))));
+        setMedia(m => [...m, { key, type: kind, url: data.secure_url, caption: '', link: '', name: f.name }]);
+      } catch (err: any) {
+        showToast(err?.message || err?.response?.data?.msg || 'Upload failed', 'err');
+      } finally {
+        setUploads(u => u.filter(x => x.key !== key));
+      }
+    }
+  };
+  const updateMedia = (key: string, patch: Partial<MediaItem>) =>
+    setMedia(m => m.map(x => (x.key === key ? { ...x, ...patch } : x)));
+  const removeMedia = (key: string) => setMedia(m => m.filter(x => x.key !== key));
+  const moveMedia = (key: string, dir: -1 | 1) =>
+    setMedia(m => {
+      const i = m.findIndex(x => x.key === key);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= m.length) return m;
+      const c = [...m];
+      [c[i], c[j]] = [c[j], c[i]];
+      return c;
+    });
+
   const payload = useMemo(() => ({
     subject, eyebrow, heading, intro, offerText, offerCode, buttonLabel, buttonUrl,
     items: picked.map(p => ({ id: p.id, salePrice: p.salePrice ? Number(p.salePrice) : null })),
-  }), [subject, eyebrow, heading, intro, offerText, offerCode, buttonLabel, buttonUrl, picked]);
+    media: media.map(m => ({ type: m.type, url: m.url, caption: m.caption, link: m.link })),
+  }), [subject, eyebrow, heading, intro, offerText, offerCode, buttonLabel, buttonUrl, picked, media]);
 
   const loadMeta = async () => {
     try {
@@ -105,7 +198,7 @@ export function AdminCampaigns({ showToast, products }: Props) {
   const setSale = (id: number, v: string) =>
     setPicked(prev => prev.map(p => (p.id === id ? { ...p, salePrice: v.replace(/[^0-9]/g, '') } : p)));
 
-  const canSend = subject.trim() !== '' && heading.trim() !== '';
+  const canSend = subject.trim() !== '' && heading.trim() !== '' && uploads.length === 0;
 
   const sendTest = async () => {
     if (!canSend) { showToast('Add a subject and heading first', 'err'); return; }
@@ -199,6 +292,58 @@ export function AdminCampaigns({ showToast, products }: Props) {
               <input style={inp} value={buttonUrl} onChange={e => setButtonUrl(e.target.value)} placeholder="https://plugwalk.co/..." />
             </div>
           </div>
+
+          {/* Images & videos */}
+          <label style={lbl}>Images &amp; videos ({media.length}/{MAX_MEDIA})</label>
+          <p style={{ fontFamily: 'Jost, sans-serif', fontSize: 12, color: T.grey1, marginBottom: 10, lineHeight: 1.5 }}>
+            Shown full width above any products. Use them instead of products, or together with them.
+            Videos appear as a still frame with a Watch video button, because email apps can't play video
+            inside an email. For a short clip that plays in the email, upload it as a GIF.
+          </p>
+          <input
+            ref={fileRef} type="file" accept="image/*,video/*" multiple style={{ display: 'none' }}
+            onChange={e => uploadFiles(e.target.files)}
+          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
+            {media.map((m, i) => (
+              <div key={m.key} className="row" style={{ padding: '10px 12px', gap: 10, alignItems: 'flex-start' }}>
+                <img src={mediaThumb(m)} alt="" style={{ width: 56, height: 70, objectFit: 'cover', borderRadius: 4, flexShrink: 0, background: T.grey4 }} />
+                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ fontFamily: 'Jost, sans-serif', fontSize: 12, color: T.grey1, wordBreak: 'break-all' }}>
+                    {m.type === 'video' ? '▶ Video' : 'Image'} · {m.name}
+                  </div>
+                  <input
+                    style={{ ...inp, padding: '7px 10px', fontSize: 13 }} maxLength={140}
+                    value={m.caption} onChange={e => updateMedia(m.key, { caption: e.target.value })}
+                    placeholder="Caption (optional)"
+                  />
+                  <input
+                    style={{ ...inp, padding: '7px 10px', fontSize: 13 }}
+                    value={m.link} onChange={e => updateMedia(m.key, { link: e.target.value })}
+                    placeholder={m.type === 'video' ? 'Link when tapped (blank = plays the video)' : 'Link when tapped (blank = store home)'}
+                  />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <button className="btn btn-secondary" onClick={() => moveMedia(m.key, -1)} disabled={i === 0}>↑</button>
+                  <button className="btn btn-secondary" onClick={() => moveMedia(m.key, 1)} disabled={i === media.length - 1}>↓</button>
+                  <button className="btn btn-secondary" onClick={() => removeMedia(m.key)}>✕</button>
+                </div>
+              </div>
+            ))}
+            {uploads.map(u => (
+              <div key={u.key} className="row" style={{ padding: '10px 12px', fontFamily: 'Jost, sans-serif', fontSize: 13, color: T.grey1 }}>
+                <div className="spinner" style={{ width: 18, height: 18, borderWidth: 2 }} />
+                <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-all' }}>Uploading {u.name}</span>
+                <span style={{ fontWeight: 600, color: T.black }}>{u.pct}%</span>
+              </div>
+            ))}
+          </div>
+          <button
+            className="btn btn-secondary" style={{ marginBottom: 22 }}
+            onClick={() => fileRef.current?.click()} disabled={media.length + uploads.length >= MAX_MEDIA}
+          >
+            + Add from device
+          </button>
 
           {/* Selected products */}
           <label style={lbl}>Products in this email ({picked.length}/{MAX_PRODUCTS})</label>

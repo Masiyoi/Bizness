@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const cloudinary = require('../config/cloudinary');
 const { renderCampaignEmail, sendCampaign, sendCampaignTest } = require('../services/subscriberEmail');
 
 // ---- Edit these if your storefront routes differ --------------------------
@@ -70,6 +71,61 @@ const loadProducts = async (items, slug) => {
     .filter(Boolean);
 };
 
+// ---- Campaign media (images/videos uploaded by the admin straight to Cloudinary) ----
+const MAX_MEDIA = 6;
+const UPLOAD_FOLDER = 'bizna_campaigns';
+
+// Insert a Cloudinary transformation and force the file extension (emails need plain jpg/mp4)
+const cldTransform = (url, type, transformation, ext) => {
+  let out = url.replace(`/${type}/upload/`, `/${type}/upload/${transformation}/`);
+  if (ext) out = out.replace(/\.[a-zA-Z0-9]+(\?.*)?$/, `.${ext}`);
+  return out;
+};
+const isGif = (url) => /\.gif(\?.*)?$/i.test(url);
+
+const buildMedia = (list, slug) => {
+  const arr = Array.isArray(list) ? list : [];
+  if (arr.length > MAX_MEDIA) throw httpError(400, `Max ${MAX_MEDIA} images/videos per email.`);
+  const prefix = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/`;
+  return arr.map((m) => {
+    const url = String((m && m.url) || '');
+    const type = m && m.type === 'video' ? 'video' : 'image';
+    if (!url.startsWith(prefix) || !url.includes(`/${type}/upload/`)) {
+      throw httpError(400, 'Media must be uploaded with the campaign uploader.');
+    }
+    const caption = String((m && m.caption) || '').trim().slice(0, 140);
+    const link = String((m && m.link) || '').trim();
+    const custom = /^https?:\/\//i.test(link) ? link : null;
+
+    if (type === 'video') {
+      const play = cldTransform(url, 'video', 'f_mp4,vc_h264,q_auto', 'mp4');
+      const poster = cldTransform(url, 'video', 'so_1,w_1024,c_limit,q_auto,f_jpg', 'jpg');
+      return { type, caption, image: poster, href: custom || play, watchHref: play };
+    }
+    const image = isGif(url) ? url : cldTransform(url, 'image', 'w_1024,c_limit,b_white,q_auto,f_jpg', 'jpg');
+    return { type, caption, image, href: custom || homeUrl(slug) };
+  });
+};
+
+// GET /api/admin/campaigns/upload-signature
+// Short-lived signature so the browser can upload directly to Cloudinary.
+exports.uploadSignature = (req, res) => {
+  try {
+    const timestamp = Math.round(Date.now() / 1000);
+    const signature = cloudinary.utils.api_sign_request(
+      { timestamp, folder: UPLOAD_FOLDER },
+      process.env.CLOUDINARY_API_SECRET
+    );
+    res.json({
+      cloudName: process.env.CLOUDINARY_CLOUD_NAME,
+      apiKey: process.env.CLOUDINARY_API_KEY,
+      timestamp,
+      folder: UPLOAD_FOLDER,
+      signature,
+    });
+  } catch (err) { fail(res, err); }
+};
+
 const buildContent = async (body, { requireSubject } = { requireSubject: true }) => {
   const b = body || {};
   const subject = String(b.subject || '').trim();
@@ -81,6 +137,7 @@ const buildContent = async (body, { requireSubject } = { requireSubject: true })
 
   const slug = `${slugify(subject || heading)}-${new Date().toISOString().slice(0, 10)}`;
   const products = await loadProducts(items, slug);
+  const media = buildMedia(b.media, slug);
 
   const offerText = String(b.offerText || '').trim();
   const offerCode = String(b.offerCode || '').trim();
@@ -95,6 +152,7 @@ const buildContent = async (body, { requireSubject } = { requireSubject: true })
       heading,
       intro,
       products,
+      media,
       offer: offerText || offerCode ? { text: offerText, code: offerCode } : null,
       buttonLabel: String(b.buttonLabel || '').trim() || 'Shop now',
       buttonUrl: /^https?:\/\//i.test(btn) ? btn : homeUrl(slug),
