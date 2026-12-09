@@ -1,6 +1,6 @@
 // src/pages/Orders.tsx
 import { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 
 import Navbar from '../components/common/Navbar';
@@ -180,6 +180,7 @@ function ReviewModal({
 // ── Main Orders Page ───────────────────────────────────────────────────────────
 export default function Orders() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [orders,        setOrders]        = useState<Order[]>([]);
   const [loading,       setLoading]       = useState(true);
@@ -205,6 +206,12 @@ export default function Orders() {
         new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );
       setOrders(sorted);
+      // Deep link from the review-request email: #/orders?order=PW-XXXXX opens that order
+      const wanted = searchParams.get('order');
+      if (wanted) {
+        const match = sorted.find((o: Order) => String(o.order_number) === wanted);
+        if (match) setExpandedOrder(match.id);
+      }
       fetchReviewedStatus();
     } catch (err: any) {
       if (err.response?.status === 401) navigate('/login');
@@ -212,7 +219,7 @@ export default function Orders() {
     } finally {
       setLoading(false);
     }
-  }, [navigate, fetchReviewedStatus]);
+  }, [navigate, fetchReviewedStatus, searchParams]);
 
   useEffect(() => {
     fetchOrders();
