@@ -111,7 +111,7 @@ const renderReviewEmail = ({ name, orderNumber, items, reviewUrl }) => {
       <div style="font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:${THEME.accentText};margin-bottom:10px;">Order confirmed</div>
       <h1 style="margin:0 0 22px;font-size:26px;line-height:1.25;font-weight:700;color:${THEME.heading};">Tell us what you think</h1>
       <p style="margin:0 0 14px;font-size:15px;line-height:1.7;color:${THEME.body};">Hi ${first},</p>
-      <p style="margin:0 0 14px;font-size:15px;line-height:1.7;color:${THEME.body};">Thank you for shopping with Plug Walk.${orderNumber ? ` Your order <strong>${escapeHtml(orderNumber)}</strong> is confirmed.` : ' Your order is confirmed.'}</p>
+      <p style="margin:0 0 14px;font-size:15px;line-height:1.7;color:${THEME.body};">Thank you for shopping from the number one Plug in Kenya.${orderNumber ? ` Your order <strong>${escapeHtml(orderNumber)}</strong> has been delivered.` : ' Your order has been delivered.'}</p>
       <p style="margin:0 0 20px;font-size:15px;line-height:1.7;color:${THEME.body};">Once you've tried your ${items.length === 1 ? 'piece' : 'pieces'}, we'd love to hear what you think. A quick review helps other shoppers find their fit, and it means a lot to our team.</p>
       <div style="font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:${THEME.faint};margin-bottom:4px;">In this order</div>
     </td></tr>

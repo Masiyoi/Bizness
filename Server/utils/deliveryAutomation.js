@@ -1,4 +1,5 @@
-﻿const db = require('../config/db');
+const db = require('../config/db');
+const { sendPush } = require('./webPush');
 // Time (ms) after payment confirmation before an order auto-transitions to
 // "Delivered", based on delivery_zone. Keep in sync with ZONE_LABELS in
 // frontend/src/pages/admin/constants.ts.
@@ -32,8 +33,15 @@ async function processAutoDeliveries() {
        AND auto_deliver_at <= NOW()
        AND tracking_status NOT IN ('Delivered')
        AND status NOT IN ('cancelled')
-     RETURNING id`
+     RETURNING id, user_id, order_number`
   );
+  for (const o of result.rows) {
+    sendPush(o.user_id, {
+      type: 'order_delivered',
+      title: 'Order delivered',
+      body: `Your order ${o.order_number || '#' + o.id} has been delivered. Enjoy!`,
+    }).catch(() => {});
+  }
   return result.rows.length;
 }
 module.exports = { computeInitialDeliveryState, processAutoDeliveries, DELIVERY_DELAYS_MS };

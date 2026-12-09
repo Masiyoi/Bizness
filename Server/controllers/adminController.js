@@ -1,5 +1,6 @@
 const db          = require('../config/db');
 const { logActivity } = require('../services/activityLogger');
+const { sendPush, sendPushToAll } = require('../utils/webPush');
 const cloudinary  = require('cloudinary').v2;
 const streamifier = require('streamifier');
 
@@ -253,6 +254,12 @@ exports.createProduct = async (req, res) => {
     const newProduct = normaliseProduct(result.rows[0]);
     await saveVariants(newProduct.id, variants);
     newProduct.variants = await getVariants(newProduct.id);
+    sendPushToAll({
+      type: 'new_arrival',
+      title: 'New arrival',
+      body: `${result.rows[0].name} just dropped for KSh ${Number(result.rows[0].price || 0).toLocaleString('en-US')}.`,
+      path: `/product/${result.rows[0].id}`,
+    }).catch(() => {});
 
     res.status(201).json(newProduct);
   } catch (err) {
@@ -264,6 +271,11 @@ exports.createProduct = async (req, res) => {
 // ── PUT /api/admin/products/:id ──────────────────────────────────────────────
 exports.updateProduct = async (req, res) => {
   try {
+    let prevSale = null;
+    try {
+      const prev = await db.query('SELECT sale_price FROM products WHERE id = $1', [req.params.id]);
+      prevSale = prev.rows[0] || null;
+    } catch { prevSale = null; }
     const {
       name,
       price,
@@ -377,6 +389,22 @@ exports.updateProduct = async (req, res) => {
 
     if (!result.rows.length) return res.status(404).json({ msg: 'Product not found' });
 
+    {
+      const row     = result.rows[0];
+      const newSale = Number(row.sale_price) || 0;
+      const oldSale = prevSale ? (Number(prevSale.sale_price) || 0) : 0;
+      const price   = Number(row.price) || 0;
+      const active  = newSale > 0 && newSale < price && (!row.sale_ends_at || new Date(row.sale_ends_at) > new Date());
+      if (active && (oldSale === 0 || newSale < oldSale)) {
+        const off = Math.round((1 - newSale / price) * 100);
+        sendPushToAll({
+          type: 'flash_sale',
+          title: `Flash sale: ${off}% off`,
+          body: `${row.name} is now KSh ${newSale.toLocaleString('en-US')}.`,
+          path: `/product/${row.id}`,
+        }).catch(() => {});
+      }
+    }
     const updated = normaliseProduct(result.rows[0]);
     await saveVariants(productId, variants);
     updated.variants = await getVariants(productId);
@@ -480,6 +508,12 @@ exports.updateOrderStatus = async (req, res) => {
   try {
     const { status, tracking_status } = req.body;
     const clearAutoDeliver = TERMINAL_STATUSES.includes(status);
+    let wasDelivered = false;
+    try {
+      const prevOrder = await db.query('SELECT status, tracking_status FROM orders WHERE id = $1', [req.params.id]);
+      const p = prevOrder.rows[0];
+      wasDelivered = !!p && (String(p.status).toLowerCase() === 'delivered' || String(p.tracking_status).toLowerCase() === 'delivered');
+    } catch { wasDelivered = false; }
 
     const result = await db.query(
       `UPDATE orders
@@ -491,6 +525,17 @@ exports.updateOrderStatus = async (req, res) => {
        RETURNING *`,
       [status, tracking_status, clearAutoDeliver, req.params.id]
     );
+    if (
+      result.rows.length && !wasDelivered &&
+      (String(status).toLowerCase() === 'delivered' || String(tracking_status).toLowerCase() === 'delivered')
+    ) {
+      const o = result.rows[0];
+      sendPush(o.user_id, {
+        type: 'order_delivered',
+        title: 'Order delivered',
+        body: `Your order ${o.order_number || '#' + o.id} has been delivered. Enjoy!`,
+      }).catch(() => {});
+    }
     if (!result.rows.length) return res.status(404).json({ msg: 'Order not found' });
     logActivity({
       userId: req.user?.id ?? null,

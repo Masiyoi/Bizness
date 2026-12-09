@@ -57,13 +57,13 @@ async function sendPush(userId, { type, title, body }) {
 
     await Promise.all(rows.map(async (row) => {
       try {
-        await webpush.sendNotification(row.subscription, payload);
+        await webpush.sendNotification(row.subscription, payload, { TTL: 86400, urgency: 'high' });
       } catch (err) {
         if (err.statusCode === 404 || err.statusCode === 410) {
           // Subscription is dead (uninstalled, permission revoked, etc.)
           await pool.query('DELETE FROM push_subscriptions WHERE id = $1', [row.id]).catch(() => {});
         } else {
-          console.error('sendPush error:', err.message);
+          console.error('sendPush error:', err.statusCode, err.body || err.message);
         }
       }
     }));
@@ -89,7 +89,7 @@ async function sendPushToAdmins({ title, body, path = '/admin' }) {
     const payload = JSON.stringify({ title, body, url: `${FRONTEND_URL}/#${path}` });
     await Promise.all(rows.map(async (row) => {
       try {
-        await webpush.sendNotification(row.subscription, payload);
+        await webpush.sendNotification(row.subscription, payload, { TTL: 86400, urgency: 'high' });
       } catch (err) {
         if (err.statusCode === 404 || err.statusCode === 410) {
           await pool.query('DELETE FROM push_subscriptions WHERE id = $1', [row.id]).catch(() => {});
@@ -120,4 +120,32 @@ function notifyAdminsOfOrder(order, outcome, reason) {
     body:  `${who} · ${ksh(order.total)}${reason ? ' · ' + reason : ''}`,
   });
 }
-module.exports = { sendPush, sendPushToAdmins, notifyAdminsOfOrder };
+/**
+ * Broadcasts a push to every subscribed device (new arrivals, flash sales).
+ * Never throws. `type` picks the tap-through route via ROUTE_OVERRIDE;
+ * pass `path` (e.g. '/product/183') to open a specific page instead.
+ */
+async function sendPushToAll({ type, title, body, path }) {
+  try {
+    const { rows } = await pool.query('SELECT id, subscription FROM push_subscriptions');
+    if (rows.length === 0) return;
+    const url = path ? `${FRONTEND_URL}/#${path}` : urlFor(type);
+    const payload = JSON.stringify({ title, body, url });
+    for (let i = 0; i < rows.length; i += 50) {
+      await Promise.all(rows.slice(i, i + 50).map(async (row) => {
+        try {
+          await webpush.sendNotification(row.subscription, payload, { TTL: 86400, urgency: 'high' });
+        } catch (err) {
+          if (err.statusCode === 404 || err.statusCode === 410) {
+            await pool.query('DELETE FROM push_subscriptions WHERE id = $1', [row.id]).catch(() => {});
+          } else {
+            console.error('sendPushToAll error:', err.message);
+          }
+        }
+      }));
+    }
+  } catch (err) {
+    console.error('sendPushToAll lookup error:', err.message);
+  }
+}
+module.exports = { sendPush, sendPushToAdmins, sendPushToAll, notifyAdminsOfOrder };
