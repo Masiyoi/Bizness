@@ -7,7 +7,7 @@ const { computeInitialDeliveryState } = require('../utils/deliveryAutomation');
 const { decrementStockForItems } = require('../utils/stockDeduction');
 const { sendMetaEvent, shippingToUserData } = require('../services/metaCapi');
 const { sendPush, notifyAdminsOfOrder } = require('../utils/webPush');
-const { sendOrderReviewEmail } = require('../services/orderEmail');
+const { sendOrderConfirmationEmail } = require('../services/orderEmail');
 
 // â”€â”€ Pesapal base URLs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const PESAPAL_BASE = process.env.PESAPAL_ENV === 'production'
@@ -224,13 +224,22 @@ const fulfillPesapalPayment = async (orderTrackingId, confirmationCode) => {
 await awardOrderPoints(payment.user_id, payment.amount);
   await markGoldDiscountCodeUsed(discountCodeId);
 
-  // Thank-you + "please review" email. Fire-and-forget: a mail failure must never affect fulfilment.
-  sendOrderReviewEmail({
+  // Instant "Order confirmed" summary email. Fire-and-forget: a mail failure must never affect fulfilment.
+  // (The "please review" email goes out 48h later from utils/reviewEmailJob.js.)
+  sendOrderConfirmationEmail({
     userId: payment.user_id,
     email: shipping.email,
     name: shipping.firstName,
     orderNumber: reservedOrderNumber,
     items: itemsArray,
+    discountAmount,
+    discountType,
+    deliveryFee,
+    deliveryZone,
+    total: payment.amount,
+    shipping,
+    paymentLabel: 'Pesapal',
+    receipt: confirmationCode,
   }).catch(() => {});
 
   sendMetaEvent({

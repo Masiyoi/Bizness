@@ -36,6 +36,7 @@ const adminOnly = require('./middleware/adminOnly');
 // Controllers
 const { awardBirthdayBonuses, generateMonthlyGoldCodes } = require('./controllers/membersController');
 const { processAutoDeliveries } = require('./utils/deliveryAutomation');
+const { sendDueReviewEmails } = require('./utils/reviewEmailJob');
 
 const app = express();
 
@@ -180,6 +181,21 @@ cron.schedule('*/5 * * * *', async () => {
     if (count > 0) console.log(`[CRON] Auto-delivery: marked ${count} order(s) delivered`);
   } catch (err) {
     console.error('[CRON] Auto-delivery error:', err.message);
+  }
+});
+
+/**
+ * Review-request Email Cron Job
+ * Runs every 15 minutes. Emails customers asking them to review their purchase once the
+ * order is 48 hours old (see utils/reviewEmailJob.js). State is kept in the orders table,
+ * so restarts and redeploys can't lose or duplicate emails.
+ */
+cron.schedule('*/15 * * * *', async () => {
+  try {
+    const sent = await sendDueReviewEmails();
+    if (sent > 0) console.log(`[CRON] Review emails: sent ${sent}`);
+  } catch (err) {
+    console.error('[CRON] Review emails error:', err.message);
   }
 });
 

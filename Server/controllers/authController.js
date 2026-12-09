@@ -215,12 +215,12 @@ const sendVerificationEmail = async (email, fullName, token) => {
       eyebrow:     'Welcome',
       heading:     'Verify your email',
       name:        fullName,
-      paragraphs:  ['Thanks for joining Plug Walk. Confirm your email address to activate your account and start shopping.'],
+      paragraphs:  ['Thank you for joining Plug Walk. Confirm your email address to activate your account and start shopping.'],
       buttonLabel: 'Verify email',
       buttonUrl:   verifyUrl,
       note:        `This link expires in <strong>24 hours</strong>. If you didn't create an account, you can safely ignore this email.`,
     }),
-    text: `Hi ${String(fullName || '').trim().split(/\s+/)[0] || 'there'},\n\nVerify your Plug Walk email using this link (valid for 24 hours):\n${verifyUrl}\n\nIf you didn't sign up, ignore this email.`,
+    text: `Hi ${String(fullName || '').trim().split(/\s+/)[0] || 'there'},\n\nThank you for joining Plug Walk. Confirm your email address to activate your account and start shopping:\n${verifyUrl}\n\nIf you didn't sign up, ignore this email.`,
   });
 };
 const _oldSendVerificationEmail = async (email, fullName, token) => {

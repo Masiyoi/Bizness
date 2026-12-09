@@ -7,7 +7,7 @@ const { computeInitialDeliveryState } = require('../utils/deliveryAutomation');
 const { decrementStockForItems } = require('../utils/stockDeduction');
 const { sendMetaEvent, shippingToUserData } = require('../services/metaCapi');
 const { sendPush, notifyAdminsOfOrder } = require('../utils/webPush');
-const { sendOrderReviewEmail } = require('../services/orderEmail');
+const { sendOrderConfirmationEmail } = require('../services/orderEmail');
 const { logActivity } = require('../services/activityLogger');
 
 // â”€â”€ PayHero base URL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -202,13 +202,22 @@ const fulfillPayHeroPayment = async (checkoutRequestId, confirmationCode) => {
  await awardOrderPoints(payment.user_id, payment.amount);
   await markGoldDiscountCodeUsed(discountCodeId);
 
-  // Thank-you + "please review" email. Fire-and-forget: a mail failure must never affect fulfilment.
-  sendOrderReviewEmail({
+  // Instant "Order confirmed" summary email. Fire-and-forget: a mail failure must never affect fulfilment.
+  // (The "please review" email goes out 48h later from utils/reviewEmailJob.js.)
+  sendOrderConfirmationEmail({
     userId: payment.user_id,
     email: shipping.email,
     name: shipping.firstName,
     orderNumber: reservedOrderNumber,
     items: itemsArray,
+    discountAmount,
+    discountType,
+    deliveryFee,
+    deliveryZone,
+    total: payment.amount,
+    shipping,
+    paymentLabel: 'M-Pesa',
+    receipt: confirmationCode,
   }).catch(() => {});
   logActivity({
     userId: payment.user_id,
