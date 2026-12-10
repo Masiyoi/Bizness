@@ -151,6 +151,11 @@ const fulfillPayHeroPayment = async (checkoutRequestId, confirmationCode) => {
     { order_number: reservedOrderNumber, id: newOrderId, total: payment.amount, customer_name: shipping.firstName },
     'confirmed'
   ).catch(() => {});
+  logActivity({
+    userId: payment.user_id,
+    eventType: 'order_placed',
+    metadata: { order_id: newOrderId, amount: payment.amount },
+  }).catch(() => {});
 
   sendPush(payment.user_id, {
     type: 'order_confirmed',
@@ -219,11 +224,7 @@ const fulfillPayHeroPayment = async (checkoutRequestId, confirmationCode) => {
     paymentLabel: 'M-Pesa',
     receipt: confirmationCode,
   }).catch(() => {});
-  logActivity({
-    userId: payment.user_id,
-    eventType: 'order_placed',
-    metadata: { order_id: newOrderId, amount: payment.amount },
-  }).catch(() => {});
+
 
   // â”€â”€ Purchase CAPI event â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // No `req` here â€” this function runs from a server-to-server PayHero

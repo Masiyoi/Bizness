@@ -8,6 +8,7 @@ const { decrementStockForItems } = require('../utils/stockDeduction');
 const { sendMetaEvent, shippingToUserData } = require('../services/metaCapi');
 const { sendPush, notifyAdminsOfOrder } = require('../utils/webPush');
 const { sendOrderConfirmationEmail } = require('../services/orderEmail');
+const { logActivity } = require('../services/activityLogger');
 
 // â”€â”€ Pesapal base URLs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const PESAPAL_BASE = process.env.PESAPAL_ENV === 'production'
@@ -171,6 +172,11 @@ const fulfillPesapalPayment = async (orderTrackingId, confirmationCode) => {
     { order_number: reservedOrderNumber, id: newOrderId, total: payment.amount, customer_name: shipping.firstName },
     'confirmed'
   ).catch(() => {});
+  logActivity({
+    userId: payment.user_id,
+    eventType: 'order_placed',
+    metadata: { order_id: newOrderId, amount: payment.amount },
+  }).catch(() => {});
 
   sendPush(payment.user_id, {
     type: 'order_confirmed',
