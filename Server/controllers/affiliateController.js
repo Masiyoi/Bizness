@@ -1,4 +1,4 @@
-﻿const db = require('../config/db');
+const db = require('../config/db');
 const { generateUniqueCouponCode } = require('../utils/generateCouponCode');
 const { sendPush } = require('../utils/webPush');
 
@@ -298,7 +298,7 @@ exports.getMyEarnings = async (req, res) => {
       dateClause = `AND o.created_at::date <= $${params.length}::date`;
     }
     const { rows: countRows } = await db.query(
-      `SELECT COUNT(*) AS total
+      `SELECT COUNT(*) AS total, COALESCE(SUM(e.commission_amount), 0) AS total_earned
        FROM affiliate_earnings e
        JOIN orders o ON o.id = e.order_id
        WHERE e.salesperson_id = $1
@@ -329,7 +329,8 @@ exports.getMyEarnings = async (req, res) => {
     res.json({
       message: 'Earnings history loaded',
       data: rows,
-      total: parseInt(countRows[0].total, 10)
+      total: parseInt(countRows[0].total, 10),
+      total_earned: Number(countRows[0].total_earned)
     });
   } catch (err) {
     console.error('getMyEarnings error:', err);

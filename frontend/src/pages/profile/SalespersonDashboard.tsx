@@ -56,6 +56,8 @@ export default function SalespersonDashboard() {
   const [toDate, setToDate]               = useState('');
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
+  const [page, setPage]                   = useState(1);
+  const [summary, setSummary]             = useState<{ sales: number; earned: number } | null>(null);
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -74,18 +76,22 @@ export default function SalespersonDashboard() {
     })();
     return () => { cancelled = true; };
   }, []);
-  const fetchOrders = async (opts: { reset?: boolean; fromOverride?: string; toOverride?: string } = {}) => {
+  const fetchOrders = async (opts: { page?: number; fromOverride?: string; toOverride?: string } = {}) => {
+    const targetPage = opts.page ?? 1;
     const dateFrom = opts.fromOverride !== undefined ? opts.fromOverride : fromDate;
     const dateTo   = opts.toOverride   !== undefined ? opts.toOverride   : toDate;
-    const offset   = opts.reset ? 0 : orders.length;
+    const offset   = (targetPage - 1) * PAGE_SIZE;
     setLoadingOrders(true);
     try {
       const res = await axios.get('/api/affiliate/me/earnings', {
         params: { dateFrom: dateFrom || undefined, dateTo: dateTo || undefined, limit: PAGE_SIZE, offset },
       });
       const { data, total } = res.data;
-      setOrders(prev => (opts.reset ? data : [...prev, ...data]));
+      setOrders(data);
+      setPage(targetPage);
+      setExpandedOrderId(null);
       setOrdersTotal(total);
+      if (dateFrom || dateTo) setSummary({ sales: total, earned: Number(res.data.total_earned || 0) }); else setSummary(null);
     } catch (err) {
       console.error(err);
     } finally {
@@ -94,14 +100,14 @@ export default function SalespersonDashboard() {
   };
   const handleFromDateChange = (value: string) => {
     setFromDate(value);
-    fetchOrders({ reset: true, fromOverride: value });
+    fetchOrders({ page: 1, fromOverride: value });
   };
   const handleToDateChange = (value: string) => {
     setToDate(value);
-    fetchOrders({ reset: true, toOverride: value });
+    fetchOrders({ page: 1, toOverride: value });
   };
   useEffect(() => {
-    if (stats?.isAffiliate) fetchOrders({ reset: true });
+    if (stats?.isAffiliate) fetchOrders({ page: 1 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stats?.isAffiliate]);
   const copyCode = async () => {
@@ -155,6 +161,12 @@ export default function SalespersonDashboard() {
     { label: 'Total Earned', value: money(stats.total_earned) },
     { label: 'Pending Payout', value: money(stats.pending_balance) },
   ];
+  const pageBtnStyle = (disabled: boolean) => ({
+    fontFamily: "'DM Sans',sans-serif", fontSize: 12, fontWeight: 700,
+    padding: '8px 16px', borderRadius: 8, border: '1px solid rgba(0,0,0,0.15)',
+    background: '#fff', color: '#0A1628',
+    cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.45 : 1,
+  });
   const dateInputStyle = {
     fontFamily: "'DM Sans',sans-serif", fontSize: 12, padding: '6px 10px',
     border: '1px solid rgba(0,0,0,0.15)', borderRadius: 6, background: '#fff', color: '#0A1628',
@@ -240,7 +252,7 @@ export default function SalespersonDashboard() {
         boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
       }}>
         <strong>Payouts</strong> are processed instantly via M-Pesa once your pending balance reaches KSh 500. Share your code — <strong style={{ color: '#B8860B' }}>{stats.coupon_code}</strong> — with your audience to keep earning. Questions? Reach us at{' '}
-        <a href="mailto:lukuprime254@gmail.com" style={{ color: '#B8860B', fontWeight: 700, textDecoration: 'none' }}>lukuprime254@gmail.com</a>.
+        <a href="mailto:plugwalkstudio@gmail.com" style={{ color: '#B8860B', fontWeight: 700, textDecoration: 'none' }}>plugwalkstudio@gmail.com</a>.
       </div>
       {/* ── Order History ── */}
       <div style={{
@@ -374,22 +386,42 @@ export default function SalespersonDashboard() {
             );
           })}
         </div>
-        {orders.length < ordersTotal && (
-          <div style={{ textAlign: 'center', marginTop: 14 }}>
+        {ordersTotal > PAGE_SIZE && (
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 14, marginTop: 16 }}>
             <button
-              onClick={() => fetchOrders()}
-              disabled={loadingOrders}
-              style={{
-                fontFamily: "'DM Sans',sans-serif", fontSize: 12, fontWeight: 700,
-                padding: '8px 18px', borderRadius: 8, border: '1px solid rgba(0,0,0,0.15)',
-                background: '#fff', color: '#0A1628', cursor: 'pointer',
-              }}
+              onClick={() => fetchOrders({ page: page - 1 })}
+              disabled={loadingOrders || page <= 1}
+              style={pageBtnStyle(loadingOrders || page <= 1)}
             >
-              {loadingOrders ? 'Loading…' : 'View More Orders'}
+              Previous
+            </button>
+            <span style={{ fontSize: 12, color: '#666' }}>
+              Page {page} of {Math.ceil(ordersTotal / PAGE_SIZE)}
+            </span>
+            <button
+              onClick={() => fetchOrders({ page: page + 1 })}
+              disabled={loadingOrders || page >= Math.ceil(ordersTotal / PAGE_SIZE)}
+              style={pageBtnStyle(loadingOrders || page >= Math.ceil(ordersTotal / PAGE_SIZE))}
+            >
+              Next
             </button>
           </div>
         )}
-      </div>
+        {(fromDate || toDate) && summary && ordersTotal > 0 && (
+          <div style={{
+            display: 'flex', justifyContent: 'center', gap: 32, flexWrap: 'wrap',
+            marginTop: 18, paddingTop: 16, borderTop: '1px solid rgba(0,0,0,0.08)',
+          }}>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: 10, fontWeight: 600, color: '#999', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 4 }}>Total Sales</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: '#0A1628' }}>{summary.sales}</div>
+            </div>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: 10, fontWeight: 600, color: '#999', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 4 }}>Total Earned</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: '#E67E22' }}>{money(summary.earned)}</div>
+            </div>
+          </div>
+        )}      </div>
     </div>
   );
 }
