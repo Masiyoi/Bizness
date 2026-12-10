@@ -64,9 +64,13 @@ function generateGoldDiscountCode() {
 // cron. Idempotent per member per month via the (user_id, month_key)
 // UNIQUE constraint -- safe to re-run if the cron fires more than once.
 async function generateMonthlyGoldCodes() {
-  const now = new Date();
-  const monthKey  = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const expiresAt = new Date(now.getFullYear(), now.getMonth() + 1, 1); // start of next month
+  // Month and expiry are computed in Africa/Nairobi, not the server's timezone: the cron fires
+  // at 00:05 Nairobi = 21:05 UTC the day before, so a UTC server would otherwise see last month.
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi', year: 'numeric', month: '2-digit' }).formatToParts(new Date());
+  const year  = Number(parts.find(p => p.type === 'year').value);
+  const month = Number(parts.find(p => p.type === 'month').value); // 1-12
+  const monthKey  = `${year}-${String(month).padStart(2, '0')}`;
+  const expiresAt = new Date(Date.UTC(year, month, 1) - 3 * 60 * 60 * 1000); // 00:00 on the 1st of next month, Nairobi (UTC+3, no DST)
   try {
     const { rows: goldMembers } = await pool.query(
       "SELECT user_id FROM members WHERE tier = 'Gold' AND club_joined = true"

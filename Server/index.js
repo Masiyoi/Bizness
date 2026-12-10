@@ -137,18 +137,7 @@ cron.schedule(
   },
   { timezone: 'Africa/Nairobi' }
 );
-cron.schedule(
-  '5 0 1 * *',
-  async () => {
-    try {
-      const { processed, created } = await generateMonthlyGoldCodes();
-      console.log('[CRON] Gold codes: ' + created + '/' + processed + ' member(s)');
-    } catch (err) {
-      console.error('[CRON] Gold codes error:', err.message);
-    }
-  },
-  { timezone: 'Africa/Nairobi' }
-);
+
 /**
  * Gold Discount Codes Cron Job
  * Runs once a month, 00:05 on the 1st, Africa/Nairobi.
