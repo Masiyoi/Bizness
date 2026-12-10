@@ -1,4 +1,4 @@
-﻿// src/controllers/membersController.js
+// src/controllers/membersController.js
 //
 // Assumes a shared pg Pool exported from ../db, e.g.:
 //   const { Pool } = require('pg');
@@ -361,7 +361,7 @@ async function awardReferralBonus(referredUserId) {
 async function awardOrderPoints(userId, orderTotal) {
   try {
     const { rows: [{ count }] } = await pool.query(
-      "SELECT COUNT(*)::int AS count FROM orders WHERE user_id = $1 AND status = 'confirmed'",
+      "SELECT COUNT(*)::int AS count FROM orders WHERE user_id = $1 AND status <> 'cancelled'",
       [userId]
     );
     const isFirstOrder = Number(count) === 1;
@@ -383,7 +383,13 @@ async function awardOrderPoints(userId, orderTotal) {
       await addPoints(member.id, spendPoints, `Order purchase - KSh ${orderTotal}`);
     }
     if (isFirstOrder) {
-      await addPoints(member.id, FIRST_ORDER_BONUS, 'First order bonus');
+      const { rows: alreadyPaid } = await pool.query(
+        "SELECT 1 FROM member_activities WHERE member_id = $1 AND description = 'First order bonus' LIMIT 1",
+        [member.id]
+      );
+      if (alreadyPaid.length === 0) {
+        await addPoints(member.id, FIRST_ORDER_BONUS, 'First order bonus');
+      }
     }
   } catch (err) {
     console.error('awardOrderPoints error:', err.message);
