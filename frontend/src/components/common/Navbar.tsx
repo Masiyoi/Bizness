@@ -73,9 +73,9 @@ export default function Navbar({
   const [pushOn,   setPushOn]   = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   useEffect(() => {
-    if (user?.role !== 'admin') return;
+    if (!user) return;
     isPushEnabled().then(setPushOn).catch(() => {});
-  }, [user?.id]);
+  }, [user?.id, showMenu]);
   useEffect(() => {
     if (!user || user.role === 'admin') return;
     return autoEnablePush();
@@ -680,6 +680,9 @@ export default function Navbar({
                           {wishlistCount > 0 && <span style={{ marginLeft: 'auto', background: '#111', color: '#fff', borderRadius: 6, padding: '1px 6px', fontSize: 10, fontWeight: 700, fontFamily: "'Jost', sans-serif" }}>{wishlistCount}</span>}
                         </button>
                         <button className="mitem" onClick={() => go('/reviews')}>My Reviews</button>
+                        <button className="mitem" disabled={pushBusy} onClick={togglePush}>
+                          {pushBusy ? 'Working...' : pushOn ? 'Notifications: On (tap to turn off)' : 'Turn on notifications'}
+                        </button>
                       </>
                     )}
 
