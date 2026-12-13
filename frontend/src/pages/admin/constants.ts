@@ -175,7 +175,7 @@ export const defaultDateRange = (): DateRange => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Navigation tabs (source of truth for sidebar + mobile drawer)
 // ─────────────────────────────────────────────────────────────────────────────
-export type Tab = 'overview' | 'analytics' | 'products' | 'orders' | 'customers' | 'discounts' | 'reviews' | 'members' | 'reports' | 'affiliate' | 'activity' | 'gallery' | 'subscribers' | 'campaigns' | 'salesperson';
+export type Tab = 'overview' | 'analytics' | 'products' | 'orders' | 'customers' | 'discounts' | 'reviews' | 'members' | 'reports' | 'affiliate' | 'activity' | 'gallery' | 'subscribers' | 'campaigns' | 'salesperson' | 'staff';
 
 export interface NavItem {
   id:    Tab;
@@ -199,6 +199,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'subscribers', icon: '/admin/subs.png',         label: 'Subscribers' },
   { id: 'campaigns',  icon: '/admin/campaign.png',           label: 'Campaigns'  },
   { id: 'salesperson', icon: '/admin/affiliate-marketing.png', label: 'Salesperson' },
+  { id: 'staff',       icon: '/admin/customers.png',           label: 'Staff'       },
 ];
 // ── Role-based navigation ────────────────────────────────────────────────────
 export const STAFF_TABS: Tab[] = ['overview', 'salesperson', 'orders'];

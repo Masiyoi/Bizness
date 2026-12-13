@@ -30,6 +30,7 @@ import { AdminGallery } from './components/gallery/AdminGallery';
 import { AdminSubscribers } from './components/subscribers/AdminSubscribers';
 import { AdminCampaigns } from './components/campaigns/AdminCampaigns';
 import { StaffOverview } from './components/staff/StaffOverview';
+import { AdminStaff } from './components/staff/AdminStaff';
 import { StaffOrdersTab } from './components/staff/StaffOrdersTab';
 import SalespersonDashboard from '../profile/SalespersonDashboard';
 
@@ -421,6 +422,7 @@ export default function AdminDashboard() {
               {tab === 'campaigns' && (
                 <AdminCampaigns showToast={showToast} products={products} />
               )}
+              {!isStaff && tab === 'staff' && <AdminStaff showToast={showToast} />}
               {tab === 'activity' && (
                 <ActivityLog />
               )}

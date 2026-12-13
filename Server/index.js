@@ -29,6 +29,7 @@ const affiliateRoutes = require('./routes/affiliateRoutes');
 const categoryRoutes = require('./routes/categoryRoutes');
 const pushRoutes = require('./routes/pushRoutes');
 const staffRoutes = require('./routes/staffRoutes');
+const adminStaffRoutes = require('./routes/adminStaffRoutes');
 
 // Middleware
 const auth = require('./middleware/auth');
@@ -114,6 +115,7 @@ app.use('/api/staff', staffRoutes);
 app.use('/api', adminRoutes);
 app.use('/api/admin/subscribers', auth, adminOnly, adminSubscribersRoutes);
 app.use('/api/admin/campaigns', auth, adminOnly, campaignRoutes);
+app.use('/api/admin/staff', auth, adminOnly, adminStaffRoutes);
 app.use('/api/admin', auth, adminOnly, analyticsRoutes);
 
 // Categories (public)
