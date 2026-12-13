@@ -29,9 +29,14 @@ import { ActivityLog } from './components/activity/ActivityLog';
 import { AdminGallery } from './components/gallery/AdminGallery';
 import { AdminSubscribers } from './components/subscribers/AdminSubscribers';
 import { AdminCampaigns } from './components/campaigns/AdminCampaigns';
+import { StaffOverview } from './components/staff/StaffOverview';
+import { StaffOrdersTab } from './components/staff/StaffOrdersTab';
+import SalespersonDashboard from '../profile/SalespersonDashboard';
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const staffUser = JSON.parse(localStorage.getItem('user') || '{}');
+  const isStaff   = staffUser?.role === 'staff';
   const {
     stats, products, orders, loading,
     toast, toastType,
@@ -48,7 +53,8 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
-    if (user?.role !== 'admin') { navigate('/'); return; }
+    if (user?.role !== 'admin' && user?.role !== 'staff') { navigate('/'); return; }
+    if (user.role === 'staff') return;   // staff tabs load their own data
     fetchAll();
   }, []);
 
@@ -287,7 +293,7 @@ export default function AdminDashboard() {
         <OrderDetailModal
           order={viewOrder}
           onClose={() => setViewOrder(null)}
-          onUpdateStatus={() => { setEditOrder(viewOrder); setViewOrder(null); }}
+          onUpdateStatus={isStaff ? undefined : () => { setEditOrder(viewOrder); setViewOrder(null); }}
         />
       )}
 
@@ -315,7 +321,7 @@ export default function AdminDashboard() {
       <AdminMobileNav
         tab={tab}
         setTab={setTab}
-        onRefresh={fetchAll}
+        onRefresh={isStaff ? () => {} : fetchAll}
         {...navBadgeProps}
       />
 
@@ -324,7 +330,7 @@ export default function AdminDashboard() {
         <AdminSidebar
           tab={tab}
           setTab={setTab}
-          onRefresh={fetchAll}
+          onRefresh={isStaff ? () => {} : fetchAll}
           {...navBadgeProps}
         />
 
@@ -333,7 +339,7 @@ export default function AdminDashboard() {
           className="admin-main"
           style={{ flex: 1, padding: '32px 36px 60px', overflowY: 'auto', minWidth: 0, background: T.white }}
         >
-          {loading && !stats ? (
+          {!isStaff && loading && !stats ? (
             <div style={{
               display: 'flex', flexDirection: 'column',
               alignItems: 'center', justifyContent: 'center',
@@ -346,7 +352,11 @@ export default function AdminDashboard() {
             </div>
           ) : (
             <>
-              {tab === 'overview' && stats && (
+              {/* ── Staff tabs ── */}
+              {isStaff && tab === 'overview'    && <StaffOverview onGoToOrders={() => setTab('orders')} />}
+              {isStaff && tab === 'salesperson' && <SalespersonDashboard user={staffUser} />}
+              {isStaff && tab === 'orders'      && <StaffOrdersTab onView={o => setViewOrder(o)} showToast={showToast} />}
+              {!isStaff && tab === 'overview' && stats && (
                 <OverviewTab
                   dateRange={dateRange}
                   onDateRangeChange={changeDateRange}

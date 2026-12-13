@@ -44,8 +44,9 @@ const pct = (v: string | number) =>
   `${Number(v || 0).toLocaleString('en-KE', { maximumFractionDigits: 2 })}%`;
 const formatDate = (v: string) =>
   new Date(v).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' });
-export default function SalespersonDashboard() {
-  const { user } = useOutletContext<OutletCtx>();
+export default function SalespersonDashboard({ user: userProp }: { user?: User } = {}) {
+  const outletCtx = useOutletContext<OutletCtx | undefined>();
+  const user = userProp ?? outletCtx?.user;
   const [stats, setStats] = useState<AffiliateStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

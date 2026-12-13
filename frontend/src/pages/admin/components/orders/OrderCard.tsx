@@ -20,6 +20,8 @@ interface OrderCardProps {
   order:    Order;
   onView:   (o: Order) => void;
   onUpdate: (o: Order) => void;
+  staffMode?: boolean;
+  onTogglePacked?: (o: Order) => void | Promise<void>;
 }
 
 const MEMBER_TIER_THEME: Record<'Bronze' | 'Gold' | 'Diamond', { color: string; lottie: string }> = {
@@ -87,7 +89,8 @@ const getStatusStyle = (status: string): React.CSSProperties => {
   }
 };
 
-export function OrderCard({ order: o, onView, onUpdate }: OrderCardProps) {
+export function OrderCard({ order: o, onView, onUpdate, staffMode = false, onTogglePacked }: OrderCardProps) {
+  const [busy, setBusy] = React.useState(false);
  const TRACKING_CARD_THEME: Record<string, {
   bg: string; border: string; text: string; muted: string;
   badgeBg: string; badgeCol: string; badgeBorder: string;
@@ -98,10 +101,15 @@ export function OrderCard({ order: o, onView, onUpdate }: OrderCardProps) {
   'Payment Failed':        { bg: '#FEF2F2', border: '#FECACA', text: T.black, muted: '#B91C1C', badgeBg: T.white, badgeCol: '#B91C1C', badgeBorder: '#FECACA' },
   'Cancelled':             { bg: '#FEF2F2', border: '#FECACA', text: T.black, muted: '#B91C1C', badgeBg: T.white, badgeCol: '#B91C1C', badgeBorder: '#FECACA' },
 };
-  const theme = TRACKING_CARD_THEME[o.tracking_status] || {
+  const baseTheme = TRACKING_CARD_THEME[o.tracking_status] || {
     bg: T.white, border: T.grey3, text: T.black, muted: T.grey1,
     badgeBg: T.grey5, badgeCol: T.grey1, badgeBorder: T.grey3,
   };
+  const isPacked = !!(o as any).packed_at;
+  const canPack  = staffMode && o.status !== 'cancelled' && o.tracking_status !== 'Payment Failed';
+  const theme = isPacked
+    ? { bg: '#D1FAE5', border: '#10B981', text: T.black, muted: '#047857', badgeBg: T.white, badgeCol: '#047857', badgeBorder: '#10B981' }
+    : baseTheme;
   const items = parseItemsSnapshot(o.items_snapshot);
   const preview = items.slice(0, 3);
 
@@ -120,6 +128,9 @@ export function OrderCard({ order: o, onView, onUpdate }: OrderCardProps) {
             <span style={{ fontFamily: "'Cormorant Garamond',serif", fontWeight: 700, fontSize: 16, color: theme.text }}>
               Order #{o.order_number || o.id}
             </span>
+            {isPacked && (
+              <span style={{ fontFamily: 'Jost,sans-serif', fontSize: 10, fontWeight: 700, borderRadius: 20, padding: '2px 9px', background: '#10B981', color: '#fff' }}>✓ Packed</span>
+            )}
             <span style={getStatusStyle(o.tracking_status)}>
               <img src={TRACKING_ICON[o.tracking_status] || deliveryIcon} alt="" style={{ width: 11, height: 11, verticalAlign: 'middle', marginRight: 4 }} />{o.tracking_status}
             </span>
@@ -229,11 +240,32 @@ export function OrderCard({ order: o, onView, onUpdate }: OrderCardProps) {
               style={{ background: T.grey5, color: T.black, border: `1px solid ${T.grey3}`, fontSize: 11, padding: '7px 12px' }}
               onClick={e => { e.stopPropagation(); onView(o); }}
             >👁 Details</button>
-            <button
-              className="btn btn-primary"
-              style={{ background: T.black, color: T.white, padding: '7px 12px', fontWeight: 700, fontSize: 11 }}
-              onClick={e => { e.stopPropagation(); onUpdate(o); }}
-            >✏ Update</button>
+            {staffMode ? (
+              canPack && (
+                <button
+                  className="btn"
+                  disabled={busy}
+                  title={isPacked ? 'Packed - click to undo' : 'Mark as packed'}
+                  style={{
+                    background: isPacked ? '#10B981' : T.white,
+                    color:      isPacked ? T.white   : T.black,
+                    border: '1.5px solid ' + (isPacked ? '#10B981' : T.black),
+                    padding: '7px 14px', fontWeight: 700, fontSize: 12,
+                  }}
+                  onClick={async e => {
+                    e.stopPropagation();
+                    setBusy(true);
+                    try { await onTogglePacked?.(o); } finally { setBusy(false); }
+                  }}
+                >{isPacked ? '✓ Packed' : '✓ Mark packed'}</button>
+              )
+            ) : (
+              <button
+                className="btn btn-primary"
+                style={{ background: T.black, color: T.white, padding: '7px 12px', fontWeight: 700, fontSize: 11 }}
+                onClick={e => { e.stopPropagation(); onUpdate(o); }}
+              >✏ Update</button>
+            )}
           </div>
         </div>
       </div>

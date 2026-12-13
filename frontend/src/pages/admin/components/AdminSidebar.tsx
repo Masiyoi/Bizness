@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { T, NAV_ITEMS } from '../constants';
+import { T, getNavItems } from '../constants';
 import type { Tab } from '../constants';
 
 interface AdminSidebarProps {
@@ -75,7 +75,7 @@ export function AdminSidebar({
 
       {/* ── Nav ── */}
       <nav style={{ flex: 1, padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto' }}>
-        {NAV_ITEMS.map(item => {
+        {getNavItems().map(item => {
           const isActive = tab === item.id;
           const badgeFn  = BADGES[item.id];
           const badge    = badgeFn ? badgeFn(props) : null;

@@ -175,7 +175,7 @@ export const defaultDateRange = (): DateRange => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Navigation tabs (source of truth for sidebar + mobile drawer)
 // ─────────────────────────────────────────────────────────────────────────────
-export type Tab = 'overview' | 'analytics' | 'products' | 'orders' | 'customers' | 'discounts' | 'reviews' | 'members' | 'reports' | 'affiliate' | 'activity' | 'gallery' | 'subscribers' | 'campaigns';
+export type Tab = 'overview' | 'analytics' | 'products' | 'orders' | 'customers' | 'discounts' | 'reviews' | 'members' | 'reports' | 'affiliate' | 'activity' | 'gallery' | 'subscribers' | 'campaigns' | 'salesperson';
 
 export interface NavItem {
   id:    Tab;
@@ -198,4 +198,15 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'gallery',    icon: '/admin/gallery.png',             label: 'Gallery'    },
   { id: 'subscribers', icon: '/admin/subs.png',         label: 'Subscribers' },
   { id: 'campaigns',  icon: '/admin/campaign.png',           label: 'Campaigns'  },
+  { id: 'salesperson', icon: '/admin/affiliate-marketing.png', label: 'Salesperson' },
 ];
+// ── Role-based navigation ────────────────────────────────────────────────────
+export const STAFF_TABS: Tab[] = ['overview', 'salesperson', 'orders'];
+export const getUserRole = (): string => {
+  try { return JSON.parse(localStorage.getItem('user') || '{}')?.role || ''; }
+  catch { return ''; }
+};
+export const getNavItems = (): NavItem[] =>
+  getUserRole() === 'staff'
+    ? NAV_ITEMS.filter(n => STAFF_TABS.includes(n.id))
+    : NAV_ITEMS.filter(n => n.id !== 'salesperson');

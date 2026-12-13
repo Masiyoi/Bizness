@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { T, NAV_ITEMS } from '../constants';
+import { T, NAV_ITEMS, getNavItems } from '../constants';
 import type { Tab } from '../constants';
 
 interface AdminMobileNavProps {
@@ -191,7 +191,7 @@ export function AdminMobileNav(props: AdminMobileNavProps) {
             textTransform: 'uppercase', padding: '8px 8px 12px',
           }}>Sections</div>
 
-          {NAV_ITEMS.map(item => {
+          {getNavItems().map(item => {
             const isActive = tab === item.id;
             const badgeFn  = BADGES[item.id];
             const badge    = badgeFn ? badgeFn(props) : null;

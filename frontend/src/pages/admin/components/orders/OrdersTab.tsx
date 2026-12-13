@@ -9,13 +9,16 @@ interface OrdersTabProps {
   stats:    Stats | null;
   onView:   (o: Order) => void;
   onUpdate: (o: Order) => void;
+  staffMode?: boolean;
+  onTogglePacked?: (o: Order) => void | Promise<void>;
 }
 
-export function OrdersTab({ orders, stats, onView, onUpdate }: OrdersTabProps) {
+export function OrdersTab({ orders, stats, onView, onUpdate, staffMode = false, onTogglePacked }: OrdersTabProps) {
   const [search,       setSearch]       = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [dateFrom,     setDateFrom]     = useState('');
   const [dateTo,       setDateTo]       = useState('');
+  const [packFilter,   setPackFilter]   = useState<'all' | 'todo' | 'packed'>('all');
 
   const filtered = useMemo(() => orders.filter(o => {
     const matchStatus = statusFilter === '' || o.status === TRACKING_TO_STATUS[statusFilter];
@@ -30,8 +33,10 @@ export function OrdersTab({ orders, stats, onView, onUpdate }: OrdersTabProps) {
     const created   = new Date(o.created_at).getTime();
     const matchFrom = !dateFrom || created >= new Date(`${dateFrom}T00:00:00`).getTime();
     const matchTo   = !dateTo   || created <= new Date(`${dateTo}T23:59:59.999`).getTime();
-    return matchStatus && matchSearch && matchFrom && matchTo;
-  }), [orders, search, statusFilter, dateFrom, dateTo]);
+    const isPacked  = !!(o as any).packed_at;
+    const matchPack = packFilter === 'all' || (packFilter === 'packed' ? isPacked : !isPacked);
+    return matchStatus && matchSearch && matchFrom && matchTo && matchPack;
+  }), [orders, search, statusFilter, dateFrom, dateTo, packFilter]);
 
   const toISODate = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -87,7 +92,7 @@ export function OrdersTab({ orders, stats, onView, onUpdate }: OrdersTabProps) {
             </div>
           )}
           {/* CSV export */}
-          {filtered.length > 0 && (
+          {!staffMode && filtered.length > 0 && (
             <button
               onClick={exportCSV}
               style={{
@@ -108,6 +113,23 @@ export function OrdersTab({ orders, stats, onView, onUpdate }: OrdersTabProps) {
         totalCount={orders.length}  filteredCount={filtered.length}
       />
 
+      {/* Packing filter (staff only) */}
+      {staffMode && (
+        <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
+          {([['all', 'All'], ['todo', 'To pack'], ['packed', 'Packed']] as const).map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => setPackFilter(id)}
+              style={{
+                fontFamily: 'Jost,sans-serif', fontSize: 11, fontWeight: 700,
+                padding: '7px 14px', borderRadius: 20, border: 'none', cursor: 'pointer',
+                background: packFilter === id ? T.black : T.grey5,
+                color:      packFilter === id ? T.white : T.grey1,
+              }}
+            >{label}</button>
+          ))}
+        </div>
+      )}
       {/* Date filter */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16, fontFamily: 'Jost,sans-serif', fontSize: 12 }}>
         <span style={{ color: T.grey1, fontWeight: 700, letterSpacing: '1.5px', textTransform: 'uppercase', fontSize: 10 }}>Date</span>
@@ -151,7 +173,7 @@ export function OrdersTab({ orders, stats, onView, onUpdate }: OrdersTabProps) {
         )}
 
         {filtered.map(o => (
-          <OrderCard key={o.id} order={o} onView={onView} onUpdate={onUpdate} />
+          <OrderCard key={o.id} order={o} onView={onView} onUpdate={onUpdate} staffMode={staffMode} onTogglePacked={onTogglePacked} />
         ))}
       </div>
     </div>

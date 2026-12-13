@@ -290,6 +290,7 @@ export default function AuthPopup({ onAuthSuccess }: AuthPopupProps) {
       const res = await axios.post('/api/auth/google', { credential: response.credential }, { withCredentials: true });
       localStorage.setItem('user', JSON.stringify(res.data.user));
       onAuthSuccess?.(res.data.user);
+      if (res.data.user?.role === 'staff') navigate('/admin');
       setVisible(false); setMin(false);
     } catch (err: any) {
       setError(err.response?.data?.msg || 'Google sign-in failed.');
@@ -379,6 +380,7 @@ export default function AuthPopup({ onAuthSuccess }: AuthPopupProps) {
       const res = await axios.post('/api/auth/login', { email, password, recaptchaToken }, { withCredentials: true });
       localStorage.setItem('user', JSON.stringify(res.data.user));
       onAuthSuccess?.(res.data.user);
+      if (res.data.user?.role === 'staff') navigate('/admin');
       setVisible(false); setMin(false);
     } catch (err: any) {
       setError(err.response?.data?.msg || 'Login failed.');

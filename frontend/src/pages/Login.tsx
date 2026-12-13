@@ -8,7 +8,7 @@ declare global {
   }
 }
 const redirectByRole = (user: any, navigate: (p: string) => void) =>
-  navigate(user?.role === "admin" ? "/admin" : "/");
+  navigate(user?.role === "admin" || user?.role === "staff" ? "/admin" : "/");
 const getRecaptchaToken = (action: string): Promise<string> => {
   return new Promise((resolve) => {
     window.grecaptcha.ready(async () => {

@@ -15,7 +15,7 @@ const TRACKING_ICON: Record<string, string> = {
 interface OrderDetailModalProps {
   order:          Order;
   onClose:        () => void;
-  onUpdateStatus: () => void;
+  onUpdateStatus?: () => void;
 }
  
 export function OrderDetailModal({ order, onClose, onUpdateStatus }: OrderDetailModalProps) {
@@ -195,10 +195,12 @@ export function OrderDetailModal({ order, onClose, onUpdateStatus }: OrderDetail
  
           {/* ── Actions ── */}
           <div style={{ display: 'flex', gap: 10 }}>
-            <button
-              onClick={onUpdateStatus}
-              style={{ flex: 1, borderRadius: 10, border: 'none', padding: '13px', fontFamily: 'Jost,sans-serif', fontWeight: 700, fontSize: 13, background: T.black, color: T.white, cursor: 'pointer', boxShadow: '0 4px 14px rgba(0,0,0,0.15)' }}
-            >✏ Update Status</button>
+            {onUpdateStatus && (
+              <button
+                onClick={onUpdateStatus}
+                style={{ flex: 1, borderRadius: 10, border: 'none', padding: '13px', fontFamily: 'Jost,sans-serif', fontWeight: 700, fontSize: 13, background: T.black, color: T.white, cursor: 'pointer', boxShadow: '0 4px 14px rgba(0,0,0,0.15)' }}
+              >✏ Update Status</button>
+            )}
             <button
               onClick={onClose}
               style={{ borderRadius: 10, border: `1px solid ${T.grey3}`, padding: '13px 20px', fontFamily: 'Jost,sans-serif', fontWeight: 600, fontSize: 13, background: T.grey5, color: T.grey1, cursor: 'pointer' }}
