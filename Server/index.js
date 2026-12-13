@@ -102,6 +102,7 @@ app.use('/api/discount', discountRoutes);
 app.use('/api/image-likes', require('./routes/imageLikesRoutes'));
 app.use('/api', require('./routes/galleryRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api', require('./routes/homeVideoRoutes'));
 
 // Protected routes (auth required)
 app.use('/api/orders', orderRoutes);

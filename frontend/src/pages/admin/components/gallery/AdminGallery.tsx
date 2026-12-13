@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { T } from '../../constants';
 import { ConfirmDialog } from '../ConfirmDialog';
+import { AdminHomeVideos } from './AdminHomeVideos';
 interface GalleryImage { id: number; url: string; sort_order: number; }
 interface Props { showToast: (msg: string, type?: 'ok' | 'err') => void; }
 export function AdminGallery({ showToast }: Props) {
@@ -86,6 +87,7 @@ export function AdminGallery({ showToast }: Props) {
           ))}
         </div>
       )}
+      <AdminHomeVideos showToast={showToast} />
       {deleteTarget && (
         <ConfirmDialog
           title="Remove image"

@@ -11,7 +11,8 @@ import AuthPopup from '../components/common/AuthPopup';
 import NotificationBell from '../components/home/NotificationBell';
 import ProductCard     from '../components/home/ProductCard';
 import ReviewSection   from '../components/home/ReviewSection';
-import VideoCarousel, { VIDEO_TILES } from '../components/home/VideoCarousel';
+import VideoCarousel, { VIDEO_TILES, mergeVideoOverrides } from '../components/home/VideoCarousel';
+import type { VideoTile } from '../components/home/VideoCarousel';
 import FlashSaleStrip from '../components/home/FlashSaleStrip';
 import CategoryBanner   from '../components/home/CategoryBanner';
 import HeadwearSection  from '../components/home/HeadwearSection';
@@ -382,8 +383,14 @@ export default function Homepage() {
   const [flashSaleMap, setFlashSaleMap] = useState<Record<number, number>>({});
   // maps product_id → sale_price (used to hide flash items from main grid)
 
-  const topVideo    = [VIDEO_TILES[0]];
-  const bottomVideo = [VIDEO_TILES[1]];
+  const [videoTiles, setVideoTiles] = useState<VideoTile[]>(VIDEO_TILES);
+  useEffect(() => {
+    axios.get('/api/homepage-videos')
+      .then(r => { if (Array.isArray(r.data) && r.data.length) setVideoTiles(mergeVideoOverrides(r.data)); })
+      .catch(() => {});
+  }, []);
+  const topVideo    = [videoTiles[0]];
+  const bottomVideo = [videoTiles[1]];
 
   useEffect(() => {
     axios.get('/api/products')

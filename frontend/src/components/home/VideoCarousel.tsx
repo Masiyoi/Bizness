@@ -42,6 +42,37 @@ export const VIDEO_TILES: VideoTile[] = [
   },
 ];
 
+// ─── Admin overrides ──────────────────────────────────────────────────────────
+export function posterFromSrc(src: string): string {
+  return src
+    .replace('/video/upload/', '/video/upload/so_0,w_1200,q_auto/')
+    .replace(/\.\w+(\?.*)?$/, '.jpg');
+}
+
+export interface VideoOverride {
+  slot: number; src?: string | null; badge?: string | null; headline?: string | null;
+  sub?: string | null; cta_label?: string | null; cta_href?: string | null;
+}
+
+export function mergeVideoOverrides(rows: VideoOverride[]): VideoTile[] {
+  return VIDEO_TILES.map(t => {
+    const o = rows.find(r => r.slot === t.id);
+    if (!o) return t;
+    const href = o.cta_href || t.ctaHref;
+    return {
+      ...t,
+      src:      o.src || t.src,
+      poster:   o.src ? posterFromSrc(o.src) : t.poster,
+      badge:    o.badge || t.badge,
+      headline: o.headline || t.headline,
+      sub:      o.sub || t.sub,
+      ctaLabel: o.cta_label || t.ctaLabel,
+      ctaHref:  href,
+      tileHref: href,
+    };
+  });
+}
+
 // ─── Injected styles ──────────────────────────────────────────────────────────
 const TILE_STYLES = `
   .video-tile { aspect-ratio: 16 / 11; }
