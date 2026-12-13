@@ -97,7 +97,7 @@ const isAuthenticated = () => !!getUser();
 function GuestRoute({ children }: { children: React.ReactNode }) {
   const user = getUser();
   if (isAuthenticated() && user?.is_verified) {
-    return user?.role === 'admin'
+    return user?.role === 'admin' || user?.role === 'staff'
       ? <Navigate to="/admin" replace />
       : <Navigate to="/" replace />;
   }
@@ -108,7 +108,7 @@ function GuestRoute({ children }: { children: React.ReactNode }) {
 function AdminRoute({ children }: { children: React.ReactNode }) {
   const user = getUser();
   if (!isAuthenticated()) return <Navigate to="/login" replace />;
-  if (user?.role !== 'admin') return <Navigate to="/" replace />;
+  if (user?.role !== 'admin' && user?.role !== 'staff') return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
@@ -116,7 +116,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 function BuyerRoute({ children }: { children: React.ReactNode }) {
   const user = getUser();
   if (!isAuthenticated()) return <Navigate to="/login" replace />;
-  if (user?.role === 'admin') return <Navigate to="/admin" replace />;
+  if (user?.role === 'admin' || user?.role === 'staff') return <Navigate to="/admin" replace />;
   return <>{children}</>;
 }
 
@@ -172,7 +172,7 @@ function FloatingCartManager() {
     const fetchCount = () => {
       const user = getUser();
       // Don't fetch cart for unauthenticated users or admins
-      if (!user || user.role === 'admin') { setCartCount(0); return; }
+      if (!user || user.role === 'admin' || user.role === 'staff') { setCartCount(0); return; }
       // Don't touch the cart while the floating cart isn't even shown (e.g.
       // on /checkout). A 'focus' event fires the instant the user switches
       // back from Pesapal's hosted payment page — letting that request
