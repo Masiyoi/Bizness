@@ -11,6 +11,9 @@ export function AdminGallery({ showToast }: Props) {
   const [uploading, setUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<GalleryImage | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLInputElement>(null);
+  const [videoUploading, setVideoUploading] = useState(false);
+  const isVideoUrl = (u: string) => /\/video\/upload\//.test(u);
   const load = useCallback(async () => {
     try {
       const r = await axios.get('/api/gallery');
@@ -39,6 +42,33 @@ export function AdminGallery({ showToast }: Props) {
       if (fileRef.current) fileRef.current.value = '';
     }
   };
+  const handleVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('video/')) { showToast('Please choose a video file', 'err'); return; }
+    setVideoUploading(true);
+    try {
+      const s = (await axios.get('/api/admin/gallery/signature')).data;
+      const form = new FormData();
+      form.append('file', file);
+      form.append('api_key', s.apiKey);
+      form.append('timestamp', String(s.timestamp));
+      form.append('signature', s.signature);
+      form.append('folder', s.folder);
+      // plain fetch: no app cookies/headers, so Cloudinary CORS stays happy
+      const up = await fetch(`https://api.cloudinary.com/v1_1/${s.cloudName}/video/upload`, { method: 'POST', body: form });
+      const j = await up.json();
+      if (!up.ok || !j.secure_url) throw new Error(j?.error?.message || 'Upload failed');
+      const r = await axios.post('/api/admin/gallery/video', { url: j.secure_url, public_id: j.public_id });
+      setImages(prev => [...prev, r.data as GalleryImage]);
+      showToast('✓ Video added');
+    } catch (err: any) {
+      showToast(err?.message || 'Video upload failed', 'err');
+    } finally {
+      setVideoUploading(false);
+      if (videoRef.current) videoRef.current.value = '';
+    }
+  };
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     try {
@@ -57,10 +87,14 @@ export function AdminGallery({ showToast }: Props) {
         <div>
           <h1 style={{ fontFamily: "'Cormorant Garamond',serif", fontWeight: 700, fontSize: 28, color: T.black }}>Gallery</h1>
           <p style={{ fontFamily: 'Jost,sans-serif', fontSize: 12, color: T.grey1, marginTop: 4 }}>
-            Photos shown in "Styled By The Plug" on the homepage. Portrait (3:4) images fit best.
+            Photos shown in "Styled By The Plug" on the homepage. Portrait (3:4) images fit best. Videos appear on the bottom row of each page, in the order added (first video → page 1).
           </p>
         </div>
         <div>
+          <input ref={videoRef} type="file" accept="video/*" onChange={handleVideo} style={{ display: 'none' }} />
+          <button className="btn" disabled={videoUploading} onClick={() => videoRef.current?.click()} style={{ marginRight: 8 }}>
+            {videoUploading ? 'Uploading video…' : '+ Add video'}
+          </button>
           <input ref={fileRef} type="file" accept="image/*" multiple onChange={handleFiles} style={{ display: 'none' }} />
           <button className="btn btn-primary" disabled={uploading} onClick={() => fileRef.current?.click()}>
             {uploading ? 'Uploading…' : '+ Add images'}
@@ -77,7 +111,14 @@ export function AdminGallery({ showToast }: Props) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 12 }}>
           {images.map(img => (
             <div key={img.id} style={{ position: 'relative', aspectRatio: '3/4', borderRadius: 10, overflow: 'hidden', border: `1px solid ${T.grey3}`, background: T.grey4 }}>
-              <img src={img.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              {isVideoUrl(img.url) ? (
+                <>
+                  <video src={img.url} muted playsInline preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                  <span style={{ position: 'absolute', left: 8, bottom: 8, padding: '3px 8px', borderRadius: 4, background: 'rgba(10,10,10,0.8)', color: '#fff', fontFamily: 'Jost,sans-serif', fontSize: 10, fontWeight: 700, letterSpacing: '1.5px' }}>VIDEO</span>
+                </>
+              ) : (
+                <img src={img.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              )}
               <button
                 onClick={() => setDeleteTarget(img)}
                 aria-label="Remove image"

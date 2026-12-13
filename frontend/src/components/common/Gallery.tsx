@@ -158,40 +158,111 @@ function Lightbox({ images, index, onIndex, onClose }: LightboxProps) {
   );
 }
 
+// ─── Video row: autoplay muted, small speaker button to turn sound on ──────────
+const isVideoUrl = (u: string) => /\/video\/upload\//.test(u);
+const posterOf = (src: string) =>
+  src.replace('/video/upload/', '/video/upload/so_0,w_1200,q_auto/').replace(/\.\w+(\?.*)?$/, '.jpg');
+
+function GalleryVideo({ src }: { src: string }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const vidRef = useRef<HTMLVideoElement>(null);
+  const [muted, setMuted] = useState(true);
+
+  useEffect(() => { if (vidRef.current) vidRef.current.muted = muted; }, [muted]);
+
+  // Play only while at least half visible (pages swiped away stop playing),
+  // and never leave sound on once the video is off-screen.
+  useEffect(() => {
+    const box = boxRef.current, v = vidRef.current;
+    if (!box || !v) return;
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
+        v.play().catch(() => {});
+      } else {
+        v.pause();
+        setMuted(true);
+      }
+    }, { threshold: [0, 0.5] });
+    io.observe(box);
+    return () => io.disconnect();
+  }, []);
+
+  const toggleSound = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const v = vidRef.current;
+    const next = !muted;
+    setMuted(next);
+    if (v) { v.muted = next; if (!next) v.play().catch(() => {}); }
+  };
+
+  return (
+    <div ref={boxRef} style={{ position: 'relative', width: '100%', height: 'clamp(220px, 38vw, 520px)', background: '#0A0A0A', overflow: 'hidden' }}>
+      <video
+        ref={vidRef} src={src} poster={posterOf(src)}
+        autoPlay muted loop playsInline preload="metadata"
+        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+      />
+      <button
+        onClick={toggleSound}
+        aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+        style={{
+          position: 'absolute', right: 12, bottom: 12, width: 38, height: 38, borderRadius: '50%', padding: 0,
+          border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(0,0,0,0.55)', color: '#fff',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+        }}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M11 5L6 9H2v6h4l5 4V5z" />
+          {muted ? (
+            <>
+              <line x1="22" y1="9" x2="16" y2="15" />
+              <line x1="16" y1="9" x2="22" y2="15" />
+            </>
+          ) : (
+            <>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+              <path d="M19 5a10 10 0 0 1 0 14" />
+            </>
+          )}
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 export default function Gallery() {
-  const [images, setImages] = useState<string[]>(GALLERY_IMAGES);
-  const [page, setPage] = useState(1);
+  const [media, setMedia] = useState<string[]>(GALLERY_IMAGES);
   const [openIdx, setOpenIdx] = useState<number | null>(null);
+  const [active, setActive] = useState(0);
+  const trackRef = useRef<HTMLDivElement>(null);
 
   const PER_PAGE = 4;
-  const totalPages = Math.max(1, Math.ceil(images.length / PER_PAGE));
-  const safePage = Math.min(page, totalPages);
-  const pageStart = (safePage - 1) * PER_PAGE;
-  const paged = images.slice(pageStart, pageStart + PER_PAGE);
+  const photos = media.filter(u => !isVideoUrl(u));
+  const videos = media.filter(isVideoUrl);
+  const imgs = photos.length ? photos : GALLERY_IMAGES;
+  // one page per 4 photos; video n sits on the bottom row of page n
+  const totalPages = Math.max(1, Math.ceil(imgs.length / PER_PAGE), videos.length);
 
-  const getPages = (): (number | '...')[] => {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
-    const out: (number | '...')[] = [1];
-    if (safePage > 3) out.push('...');
-    for (let i = Math.max(2, safePage - 1); i <= Math.min(totalPages - 1, safePage + 1); i++) out.push(i);
-    if (safePage < totalPages - 2) out.push('...');
-    out.push(totalPages);
-    return out;
+  const onScroll = () => {
+    const el = trackRef.current;
+    if (!el || !el.clientWidth) return;
+    const idx = Math.min(totalPages - 1, Math.max(0, Math.round(el.scrollLeft / el.clientWidth)));
+    setActive(prev => (prev === idx ? prev : idx));
   };
-  const pageBtn = (active: boolean, disabled = false): React.CSSProperties => ({
-    minWidth: 38, height: 38, padding: '0 12px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    fontFamily: "'Jost',sans-serif", fontSize: 12, fontWeight: 500,
-    border: '1px solid rgba(0,0,0,0.10)', background: active ? T.navy : 'none', color: active ? '#fff' : T.muted,
-    cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.3 : 1,
-  });
+  const goTo = (p: number) => {
+    const el = trackRef.current;
+    if (el) el.scrollTo({ left: p * el.clientWidth, behavior: 'smooth' });
+  };
+
   useEffect(() => {
     axios.get('/api/gallery')
       .then(r => {
         const urls = Array.isArray(r.data) ? r.data.map((i: { url: string }) => i.url) : [];
-        if (urls.length) setImages(urls);
+        if (urls.length) setMedia(urls);
       })
       .catch(() => {});
   }, []);
+
   return (
     <div style={{ background: '#fff', paddingTop: 8, paddingBottom: 24 }}>
       <div style={{ textAlign: 'center', marginBottom: 24 }}>
@@ -209,60 +280,68 @@ export default function Gallery() {
           The look, in motion
         </p>
       </div>
-      <div key={safePage} className="lp-gallery-grid" style={{
-        animation: 'glFade 0.45s ease both',
-        display: 'grid',
-        gridTemplateColumns: 'repeat(4, 1fr)',
-        gap: 0,
-      }}>
-        {paged.map((src, n) => { const i = pageStart + n; return (
-          <div
-            key={i}
-            role="button" tabIndex={0} aria-label={`Open look ${i + 1}`}
-            onClick={() => setOpenIdx(i)}
-            onKeyDown={e => { if (e.key === 'Enter') setOpenIdx(i); }}
-            style={{ aspectRatio: '3/4', overflow: 'hidden', background: '#f2f2f2', cursor: 'zoom-in' }}
-          >
-            <img
-              src={src}
-              alt={`Plug Walk styled look ${i + 1}`}
-              loading="lazy"
-              style={{
-                width: '100%', height: '100%', objectFit: 'cover', display: 'block',
-                transition: 'transform 0.5s ease',
-              }}
-              onMouseOver={e => { (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.04)'; }}
-              onMouseOut={e => { (e.currentTarget as HTMLImageElement).style.transform = 'scale(1)'; }}
-              onError={e => { (e.target as HTMLImageElement).closest('div')!.style.display = 'none'; }}
-            />
-          </div>
-        ); })}
+
+      <div
+        ref={trackRef}
+        className="gl-track"
+        onScroll={onScroll}
+        style={{ display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain', WebkitOverflowScrolling: 'touch' }}
+      >
+        {Array.from({ length: totalPages }, (_, p) => {
+          const start = p * PER_PAGE;
+          const pageImgs = imgs.slice(start, start + PER_PAGE);
+          const video = videos[p];
+          return (
+            <div key={p} style={{ flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start', scrollSnapStop: 'always' }}>
+              <div className="lp-gallery-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 0 }}>
+                {pageImgs.map((src, n) => { const i = start + n; return (
+                  <div
+                    key={i}
+                    role="button" tabIndex={0} aria-label={`Open look ${i + 1}`}
+                    onClick={() => setOpenIdx(i)}
+                    onKeyDown={e => { if (e.key === 'Enter') setOpenIdx(i); }}
+                    style={{ aspectRatio: '3/4', overflow: 'hidden', background: '#f2f2f2', cursor: 'zoom-in' }}
+                  >
+                    <img
+                      src={src}
+                      alt={`Plug Walk styled look ${i + 1}`}
+                      loading="lazy"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s ease' }}
+                      onMouseOver={e => { (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.04)'; }}
+                      onMouseOut={e => { (e.currentTarget as HTMLImageElement).style.transform = 'scale(1)'; }}
+                      onError={e => { (e.target as HTMLImageElement).closest('div')!.style.display = 'none'; }}
+                    />
+                  </div>
+                ); })}
+              </div>
+              {video && <GalleryVideo src={video} />}
+            </div>
+          );
+        })}
       </div>
 
-      <style>{`@keyframes glFade { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }`}</style>
-
       {totalPages > 1 && (
-        <>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, flexWrap: 'wrap', padding: '28px 16px 0' }}>
-            <button disabled={safePage === 1} onClick={() => setPage(safePage - 1)} style={pageBtn(false, safePage === 1)}>← Prev</button>
-            {getPages().map((p, k) =>
-              p === '...'
-                ? <span key={`e${k}`} style={{ padding: '0 6px', color: T.muted, fontFamily: "'Jost',sans-serif", fontSize: 12 }}>…</span>
-                : <button key={p} onClick={() => setPage(p)} style={pageBtn(p === safePage)}>{p}</button>
-            )}
-            <button disabled={safePage === totalPages} onClick={() => setPage(safePage + 1)} style={pageBtn(false, safePage === totalPages)}>Next →</button>
-          </div>
-          <p style={{ textAlign: 'center', marginTop: 12, fontFamily: "'Jost',sans-serif", fontSize: 11, color: T.muted }}>
-            Page {safePage} of {totalPages}
-          </p>
-        </>
+        <div role="tablist" aria-label="Gallery pages" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingTop: 20 }}>
+          {Array.from({ length: totalPages }, (_, p) => (
+            <button
+              key={p} role="tab" aria-selected={p === active} aria-label={`Go to page ${p + 1}`}
+              onClick={() => goTo(p)}
+              style={{
+                width: p === active ? 22 : 8, height: 8, borderRadius: 4, border: 'none', padding: 0, cursor: 'pointer',
+                background: p === active ? T.navy : 'rgba(0,0,0,0.2)', transition: 'width 0.25s, background 0.25s',
+              }}
+            />
+          ))}
+        </div>
       )}
 
       {openIdx !== null && (
-        <Lightbox images={images} index={openIdx} onIndex={setOpenIdx} onClose={() => setOpenIdx(null)} />
+        <Lightbox images={imgs} index={openIdx} onIndex={setOpenIdx} onClose={() => setOpenIdx(null)} />
       )}
 
       <style>{`
+        .gl-track { scrollbar-width: none; }
+        .gl-track::-webkit-scrollbar { display: none; }
         @media (max-width: 768px) {
           .lp-gallery-grid { grid-template-columns: repeat(2, 1fr) !important; }
         }

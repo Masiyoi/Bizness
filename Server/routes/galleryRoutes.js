@@ -12,5 +12,7 @@ const upload = multer({
 });
 router.get('/gallery', ctrl.list);
 router.post('/admin/gallery', auth, adminOnly, upload.array('images', 12), ctrl.add);
+router.get('/admin/gallery/signature', auth, adminOnly, ctrl.signature);
+router.post('/admin/gallery/video', auth, adminOnly, ctrl.addVideo);
 router.delete('/admin/gallery/:id', auth, adminOnly, ctrl.remove);
 module.exports = router;
