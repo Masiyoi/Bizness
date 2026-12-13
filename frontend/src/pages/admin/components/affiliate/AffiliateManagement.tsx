@@ -109,7 +109,10 @@ export function AffiliateManagement({ showToast }: AffiliateManagementProps) {
       });
 
       const salesperson = res.data.data;
-      showToast(`✓ Added ${fullName} — code ${salesperson.coupon_code}`);
+      showToast(
+        `✓ Added ${fullName} — code ${salesperson.coupon_code} · ${res.data.email_sent ? 'email sent' : 'email could not be sent'}`,
+        res.data.email_sent ? 'ok' : 'err'
+      );
       setEmail(''); setFullName(''); setCommissionPct('');
       loadSalespersons();
     } catch (err: any) {

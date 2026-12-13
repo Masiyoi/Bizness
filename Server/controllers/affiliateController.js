@@ -1,6 +1,7 @@
 const db = require('../config/db');
 const { generateUniqueCouponCode } = require('../utils/generateCouponCode');
 const { sendPush } = require('../utils/webPush');
+const { sendSalespersonWelcomeEmail } = require('../services/salespersonEmail');
 
 // POST /api/affiliate/salespersons
 // Create a new affiliate salesperson (admin only)
@@ -42,9 +43,16 @@ exports.createSalesperson = async (req, res) => {
       [userId, code, commissionPct || 10.0]
     );
 
+    const emailSent = await sendSalespersonWelcomeEmail({
+      email,
+      name: fullName,
+      couponCode: rows[0].coupon_code,
+      commissionPct: rows[0].commission_pct,
+    });
     res.status(201).json({
       message: `Added ${fullName} as affiliate`,
-      data: rows[0]
+      data: rows[0],
+      email_sent: emailSent,
     });
   } catch (err) {
     console.error('createSalesperson error:', err);
