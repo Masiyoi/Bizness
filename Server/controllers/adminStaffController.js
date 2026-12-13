@@ -1,5 +1,7 @@
 const db = require('../config/db');
 const { logActivity } = require('../services/activityLogger');
+const { generateUniqueCouponCode } = require('../utils/generateCouponCode');
+const { sendStaffWelcomeEmail } = require('../services/staffEmail');
 // Role given back to someone removed from staff.
 // Check with:  SELECT DISTINCT role FROM users;  and change if buyers use another value.
 const DEFAULT_ROLE = 'user';
@@ -64,6 +66,11 @@ exports.listStaff = async (req, res) => {
   }
 };
 // POST /api/admin/staff   body: { email }
+// Makes the user staff, gives them an affiliate coupon code (the same
+// salespersons table the Affiliate tab reads) and emails them a welcome message
+// that includes the code. Re-adding an existing staff member who has no code
+// yet fills in the missing code and sends the email.
+const DEFAULT_COMMISSION_PCT = 10;
 exports.addStaff = async (req, res) => {
   try {
     const email = String(req.body?.email || '').trim().toLowerCase();
@@ -77,21 +84,63 @@ exports.addStaff = async (req, res) => {
     }
     const u = found.rows[0];
     if (u.role === 'admin') return res.status(400).json({ msg: 'That account is a super admin.' });
-    if (u.role === 'staff') return res.status(400).json({ msg: 'That account is already staff.' });
-    await db.query("UPDATE users SET role = 'staff' WHERE id = $1", [u.id]);
+    const spRes = await db.query(
+      'SELECT id, coupon_code, commission_pct, status FROM salespersons WHERE user_id = $1',
+      [u.id]
+    );
+    let sp = spRes.rows[0] || null;
+    if (u.role === 'staff' && sp) {
+      return res.status(400).json({ msg: 'That account is already staff.' });
+    }
+    if (u.role !== 'staff') {
+      await db.query("UPDATE users SET role = 'staff' WHERE id = $1", [u.id]);
+    }
+    // Affiliate record: create one, or switch an inactive one back on
+    let affiliateOk = true;
+    try {
+      if (!sp) {
+        const code = await generateUniqueCouponCode(u.full_name || u.email.split('@')[0]);
+        const ins = await db.query(
+          `INSERT INTO salespersons (user_id, coupon_code, commission_pct, status)
+           VALUES ($1, $2, $3, 'active')
+           RETURNING id, coupon_code, commission_pct, status`,
+          [u.id, code, DEFAULT_COMMISSION_PCT]
+        );
+        sp = ins.rows[0];
+      } else if (sp.status !== 'active') {
+        await db.query("UPDATE salespersons SET status = 'active' WHERE id = $1", [sp.id]);
+        sp.status = 'active';
+      }
+    } catch (err) {
+      affiliateOk = false;
+      console.error('addStaff affiliate create failed:', err.message);
+    }
+    const couponCode = affiliateOk && sp ? sp.coupon_code : null;
+    const emailSent = await sendStaffWelcomeEmail({
+      email: u.email,
+      name: u.full_name,
+      couponCode,
+      commissionPct: sp ? Number(sp.commission_pct) : DEFAULT_COMMISSION_PCT,
+    });
     logActivity({
       userId: req.user?.id ?? null,
       eventType: 'staff_added',
-      metadata: { staff_id: u.id, email: u.email },
+      metadata: { staff_id: u.id, email: u.email, coupon_code: couponCode },
       req,
     }).catch(() => {});
-    res.status(201).json({ id: u.id, email: u.email, name: u.full_name, is_verified: u.is_verified });
+    res.status(201).json({
+      id: u.id,
+      email: u.email,
+      name: u.full_name,
+      is_verified: u.is_verified,
+      coupon_code: couponCode,
+      email_sent: emailSent,
+    });
   } catch (err) {
     console.error('addStaff error:', err.message);
     res.status(500).json({ msg: 'Server error' });
   }
-};
-// DELETE /api/admin/staff/:id   (packed history on orders is kept)
+};// DELETE /api/admin/staff/:id   (packed history on orders is kept)
 exports.removeStaff = async (req, res) => {
   try {
     const result = await db.query(

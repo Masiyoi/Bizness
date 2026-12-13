@@ -51,11 +51,12 @@ export function AdminStaff({ showToast }: Props) {
     setAdding(true);
     try {
       const res = await axios.post('/api/admin/staff', { email: value }, authH());
-      showToast(
-        res.data.is_verified
-          ? '✓ Staff added. They must log out and back in.'
-          : '✓ Staff added, but their email is not verified yet.'
-      );
+      const d = res.data;
+      const parts = ['✓ Staff added'];
+      if (d.coupon_code) parts.push(`code ${d.coupon_code}`);
+      parts.push(d.email_sent ? 'welcome email sent' : 'welcome email could not be sent');
+      if (!d.is_verified) parts.push('their email is not verified yet');
+      showToast(parts.join(' · '), d.email_sent ? 'ok' : 'err');
       setEmail('');
       load();
     } catch (e: any) {
@@ -124,7 +125,7 @@ export function AdminStaff({ showToast }: Props) {
           </button>
         </div>
         <div style={{ fontFamily: 'Jost,sans-serif', fontSize: 11, color: T.grey1, marginTop: 8 }}>
-          The person must already have an account. After you add them, they log out and back in to see the staff dashboard.
+          The person must already have an account. They get a welcome email with their own affiliate coupon code (10% commission) and appear in the Affiliate tab automatically.
         </div>
       </div>
       {/* List */}
