@@ -16,7 +16,7 @@ const axios   = require('axios');
 const router  = express.Router();
 
 // ── Config ───────────────────────────────────────────────────────────────────
-const BASE = 'https://graph.instagram.com';
+const BASE = 'https://graph.facebook.com';
 const VERSION   = process.env.IG_GRAPH_VERSION || 'v21.0';
 const USER_ID   = process.env.IG_USER_ID;
 const TOKEN     = process.env.IG_ACCESS_TOKEN;
