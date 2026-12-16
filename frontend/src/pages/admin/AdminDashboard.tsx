@@ -320,9 +320,9 @@ export default function AdminDashboard() {
 
       {deleteTarget && (
         <ConfirmDialog
-          title="Delete Product"
-          message={`Delete "${deleteTarget.name}"? This cannot be undone.`}
-          confirmLabel="Delete"
+          title="Move to Bin"
+          message={`Move "${deleteTarget.name}" to the bin? You can restore it within 90 days.`}
+          confirmLabel="Move to bin"
           confirmDanger
           onConfirm={handleDeleteConfirm}
           onCancel={() => setDeleteTarget(null)}
