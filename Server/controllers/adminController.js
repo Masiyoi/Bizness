@@ -863,3 +863,25 @@ exports.verifyCustomer = async (req, res) => {
     res.status(500).json({ msg: 'Server error' });
   }
 };
+
+// ── GET /api/admin/nav-counts ────────────────────────────────────────────────
+// Sidebar badge totals for tabs that load their own data.
+const NAV_COUNT_QUERIES = {
+  reviews:     `SELECT COUNT(*) FROM reviews`,
+  members:     `SELECT COUNT(*) FROM members WHERE club_joined = true`,
+  affiliate:   `SELECT COUNT(*) FROM affiliates`,
+  subscribers: `SELECT COUNT(*) FROM subscribers`,
+};
+exports.getNavCounts = async (req, res) => {
+  const out = {};
+  await Promise.all(Object.entries(NAV_COUNT_QUERIES).map(async ([key, sql]) => {
+    try {
+      const r = await db.query(sql);
+      out[key] = parseInt(r.rows[0].count, 10) || 0;
+    } catch (err) {
+      console.error(`getNavCounts ${key} error:`, err.message);
+      out[key] = 0;
+    }
+  }));
+  res.json(out);
+};

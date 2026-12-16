@@ -8,7 +8,7 @@ const {
   createProduct, updateProduct, deleteProduct, updateStock,
   getOrders, updateOrderStatus,
   getStats,
-  getCustomers, verifyCustomer,
+  getCustomers, verifyCustomer, getNavCounts,
   updateCostPrice,              // ← add this
   getActivityLogs,
 } = require('../controllers/adminController');
@@ -41,6 +41,7 @@ router.patch ('/admin/products/:id/stock',    auth, adminOnly, updateStock);
 router.delete('/admin/products/:id',          auth, adminOnly, deleteProduct);
 router.get   ('/admin/customers',             auth, adminOnly, getCustomers);        // ← fixed
 router.patch ('/admin/customers/:id/verify',  auth, adminOnly, verifyCustomer);     // ← fixed
+router.get   ('/admin/nav-counts',             auth, adminOnly, getNavCounts);
 router.patch('/admin/products/:id/cost', auth, adminOnly, updateCostPrice);
 router.get('/admin/activity-logs', auth, adminOnly, getActivityLogs);
 

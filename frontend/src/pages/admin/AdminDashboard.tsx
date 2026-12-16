@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
@@ -51,6 +51,15 @@ export default function AdminDashboard() {
   const [viewOrder,    setViewOrder]    = useState<Order | null>(null);
   const [editOrder,    setEditOrder]    = useState<Order | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
+  const [navCounts,    setNavCounts]    = useState<Partial<Record<Tab, number>>>({});
+  const loadNavCounts = useCallback(async () => {
+    try {
+      const res = await axios.get('/api/admin/nav-counts', authH());
+      setNavCounts(res.data);
+    } catch { /* badges are optional */ }
+  }, []);
+  // Refresh badges on load and whenever the admin switches tabs
+  useEffect(() => { if (!isStaff) loadNavCounts(); }, [tab, isStaff, loadNavCounts]);
 
   useEffect(() => {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
@@ -94,7 +103,9 @@ export default function AdminDashboard() {
     productCount:  products.length,
     activeOrders:  stats?.activeOrders ?? 0,
     customerCount: stats?.totalUsers   ?? 0,
+    extraCounts:   navCounts,
   };
+  const handleRefresh = () => { fetchAll(); loadNavCounts(); };
 
   return (
     <div style={{ minHeight: '100vh', background: T.white, fontFamily: "'Jost','DM Sans',sans-serif" }}>
@@ -322,7 +333,7 @@ export default function AdminDashboard() {
       <AdminMobileNav
         tab={tab}
         setTab={setTab}
-        onRefresh={isStaff ? () => {} : fetchAll}
+        onRefresh={isStaff ? () => {} : handleRefresh}
         {...navBadgeProps}
       />
 
@@ -331,7 +342,7 @@ export default function AdminDashboard() {
         <AdminSidebar
           tab={tab}
           setTab={setTab}
-          onRefresh={isStaff ? () => {} : fetchAll}
+          onRefresh={isStaff ? () => {} : handleRefresh}
           {...navBadgeProps}
         />
 
