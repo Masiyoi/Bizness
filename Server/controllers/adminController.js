@@ -869,8 +869,9 @@ exports.verifyCustomer = async (req, res) => {
 const NAV_COUNT_QUERIES = {
   reviews:     `SELECT COUNT(*) FROM reviews`,
   members:     `SELECT COUNT(*) FROM members WHERE club_joined = true`,
-  affiliate:   `SELECT COUNT(*) FROM affiliates`,
+  affiliate:   `SELECT COUNT(*) FROM salespersons`,
   subscribers: `SELECT COUNT(*) FROM subscribers`,
+  staff:       `SELECT COUNT(*) FROM users WHERE role = 'staff'`,
 };
 exports.getNavCounts = async (req, res) => {
   const out = {};
