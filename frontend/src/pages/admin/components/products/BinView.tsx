@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from 'react';
 import axios from 'axios';
+import deleteIcon from '../../../../assets/delete.png';
 import type { Product } from '../../types';
 import { T } from '../../constants';
 import { authH } from '../../utils';
@@ -51,7 +52,7 @@ export function BinView({ onBack, onRestored, showToast }: {
               <div style={{ fontSize: 11, color: T.grey1 }}>KSh {Number(p.price).toLocaleString()} · {p.days_left} day{p.days_left === 1 ? '' : 's'} left</div>
             </div>
             <button disabled={busy !== null} onClick={() => act(p, 'restore')} style={{ ...btn, background: T.black, color: T.white, border: 'none' }}>Restore</button>
-            <button disabled={busy !== null} onClick={() => act(p, 'purge')} style={{ ...btn, background: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA' }}>Delete forever</button>
+            <button disabled={busy !== null} onClick={() => act(p, 'purge')} style={{ ...btn, background: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA' }}><img src={deleteIcon} alt="" style={{ width: 14, height: 14, objectFit: 'contain', verticalAlign: 'middle', marginRight: 6 }} />Delete forever</button>
           </div>
         ))}
       </div>

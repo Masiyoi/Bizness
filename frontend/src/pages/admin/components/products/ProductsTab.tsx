@@ -1,5 +1,6 @@
 ﻿import { useState } from 'react';
 import axios from 'axios';
+import deleteIcon from '../../../../assets/delete.png';
 import { BinView } from './BinView';
 import type { Product } from '../../types';
 import { T } from '../../constants';
@@ -248,7 +249,7 @@ function ProductRow({ product: p, onEdit, onDelete, onStockSaved, showToast }: {
           className="btn btn-danger"
           onClick={() => onDelete(p.id, p.name)}
           style={{ background: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA', padding: '8px 10px' }}
-        >🗑</button>
+        ><img src={deleteIcon} alt="Delete" style={{ width: 16, height: 16, objectFit: 'contain', verticalAlign: 'middle' }} /></button>
       </div>
     </div>
   );
@@ -328,7 +329,7 @@ export function ProductsTab({ products, onAddNew, onEdit, onDelete, onStockSaved
           </h1>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <button className="btn btn-secondary" style={{ background: T.grey5, color: T.black, border: `1px solid ${T.grey3}` }} onClick={() => setShowBin(true)}>🗑 Bin</button>
+          <button className="btn btn-secondary" style={{ background: T.grey5, color: T.black, border: `1px solid ${T.grey3}` }} onClick={() => setShowBin(true)}><img src={deleteIcon} alt="" style={{ width: 14, height: 14, objectFit: 'contain', verticalAlign: 'middle', marginRight: 6 }} />Bin</button>
           {/* Cost coverage hint */}
           {products.length > 0 && withCost < products.length && (
             <div style={{ fontFamily: 'Jost,sans-serif', fontSize: 12, padding: '7px 12px', borderRadius: 8, background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', fontWeight: 600 }}>
