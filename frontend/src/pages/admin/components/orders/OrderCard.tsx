@@ -122,6 +122,7 @@ export function OrderCard({ order: o, onView, onUpdate, staffMode = false, onTog
   return (
     <div
       className="order-card order-card-clickable"
+      data-theme={isDelivered ? 'delivered' : isPacked ? 'packed' : 'base'}
       onClick={() => onView(o)}
       style={{ background: theme.bg, border: `1px solid ${theme.border}`, borderRadius: 14, padding: '16px 20px', transition: 'background 0.2s, border-color 0.2s' }}
     >
