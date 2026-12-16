@@ -41,7 +41,7 @@ router.get('/meta.csv', async (req, res) => {
   if (req.query.key !== expected) return res.status(403).send('Forbidden');
   try {
     const pRes = await db.query(
-      'SELECT p.id, p.name, p.description, p.price, p.sale_price, p.sale_ends_at, p.stock_quantity, p.stock, p.image_url, p.images, c.gender AS cat_gender, c.department AS cat_department, c.name AS cat_name FROM products p LEFT JOIN categories c ON c.id = p.category_id ORDER BY p.id'
+      'SELECT p.id, p.name, p.description, p.price, p.sale_price, p.sale_ends_at, p.stock_quantity, p.stock, p.image_url, p.images, c.gender AS cat_gender, c.department AS cat_department, c.name AS cat_name FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.deleted_at IS NULL ORDER BY p.id'
     );
     const vRes = await db.query(
       'SELECT id, product_id, color, size, stock FROM product_variants ORDER BY product_id, id'

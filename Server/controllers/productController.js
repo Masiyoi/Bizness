@@ -44,7 +44,7 @@ exports.getProducts = async (req, res) => {
   try {
     const { category, gender, department, search, sort } = req.query;
 
-    let query  = `SELECT ${RATING_SELECT} FROM products p ${RATING_JOIN} WHERE 1=1`;
+    let query  = `SELECT ${RATING_SELECT} FROM products p ${RATING_JOIN} WHERE p.deleted_at IS NULL`;
     const vals = [];
 
     if (category) {
@@ -82,7 +82,7 @@ exports.getProducts = async (req, res) => {
 exports.getProductById = async (req, res) => {
   try {
     const result = await db.query(
-      'SELECT * FROM products WHERE id = $1',
+      'SELECT * FROM products WHERE id = $1 AND deleted_at IS NULL',
       [req.params.id]
     );
 
@@ -154,7 +154,7 @@ exports.getNewArrivals = async (req, res) => {
     const result = await db.query(
       `SELECT ${RATING_SELECT} FROM products p
        ${RATING_JOIN}
-       WHERE p.created_at >= NOW() - INTERVAL '3 weeks'
+       WHERE p.deleted_at IS NULL AND p.created_at >= NOW() - INTERVAL '3 weeks'
        ORDER BY p.created_at DESC
        LIMIT $1`,
       [parseInt(limit)]
@@ -220,7 +220,7 @@ exports.getBestSellers = async (req, res) => {
     const productsResult = await db.query(
       `SELECT ${RATING_SELECT} FROM products p
        ${RATING_JOIN}
-       WHERE p.id IN (${placeholders})`,
+       WHERE p.deleted_at IS NULL AND p.id IN (${placeholders})`,
       qualifyingIds
     );
 
@@ -245,7 +245,7 @@ exports.getFlashSales = async (req, res) => {
     const result = await db.query(
       `SELECT ${RATING_SELECT} FROM products p
        ${RATING_JOIN}
-       WHERE p.sale_price IS NOT NULL
+       WHERE p.deleted_at IS NULL AND p.sale_price IS NOT NULL
          AND p.sale_price < p.price
          AND (p.sale_ends_at IS NULL OR p.sale_ends_at > NOW())
        ORDER BY (p.price - p.sale_price) DESC

@@ -43,6 +43,9 @@ router.get   ('/admin/customers',             auth, adminOnly, getCustomers);   
 router.patch ('/admin/customers/:id/verify',  auth, adminOnly, verifyCustomer);     // ← fixed
 router.get   ('/admin/nav-counts',             auth, adminOnly, getNavCounts);
 router.patch('/admin/products/:id/cost', auth, adminOnly, updateCostPrice);
+router.get('/admin/product-bin', auth, adminOnly, require('../controllers/adminController').getBin);
+router.post('/admin/products/:id/restore', auth, adminOnly, require('../controllers/adminController').restoreProduct);
+router.delete('/admin/products/:id/permanent', auth, adminOnly, require('../controllers/adminController').purgeProduct);
 router.get('/admin/activity-logs', auth, adminOnly, getActivityLogs);
 
 module.exports = router;

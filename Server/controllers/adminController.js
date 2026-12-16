@@ -108,7 +108,7 @@ const normaliseProduct = (p) => ({
 exports.getProducts = async (req, res) => {
   try {
     const { category, gender, department, search, sort } = req.query;
-    let query  = `SELECT * FROM products WHERE 1=1`;
+    let query  = `SELECT * FROM products WHERE deleted_at IS NULL`;
     const vals = [];
 
     if (category) {
@@ -142,7 +142,7 @@ exports.getProducts = async (req, res) => {
 exports.getProductById = async (req, res) => {
   try {
     const result = await db.query(
-      'SELECT * FROM products WHERE id = $1',
+      'SELECT * FROM products WHERE id = $1 AND deleted_at IS NULL',
       [req.params.id]
     );
     if (!result.rows.length) return res.status(404).json({ msg: 'Product not found' });
@@ -468,6 +468,45 @@ exports.updateCostPrice = async (req, res) => {
 // ── DELETE /api/admin/products/:id ───────────────────────────────────────────
 exports.deleteProduct = async (req, res) => {
   try {
+    const result = await db.query(
+      'UPDATE products SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL RETURNING id',
+      [req.params.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ msg: 'Product not found' });
+    await db.query('DELETE FROM cart_items WHERE product_id = $1', [req.params.id]);
+    res.json({ msg: 'Product moved to bin' });
+  } catch (err) {
+    console.error('deleteProduct error:', err.message);
+    res.status(500).json({ msg: 'Server error' });
+  }
+};
+exports.getBin = async (req, res) => {
+  try {
+    const result = await db.query(
+      `SELECT *, GREATEST(0, CEIL(EXTRACT(EPOCH FROM (deleted_at + INTERVAL '90 days' - NOW())) / 86400))::int AS days_left
+       FROM products WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC`
+    );
+    res.json(result.rows.map(normaliseProduct));
+  } catch (err) {
+    console.error('getBin error:', err.message);
+    res.status(500).json({ msg: 'Server error' });
+  }
+};
+exports.restoreProduct = async (req, res) => {
+  try {
+    const result = await db.query(
+      'UPDATE products SET deleted_at = NULL WHERE id = $1 RETURNING id',
+      [req.params.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ msg: 'Product not found' });
+    res.json({ msg: 'Product restored' });
+  } catch (err) {
+    console.error('restoreProduct error:', err.message);
+    res.status(500).json({ msg: 'Server error' });
+  }
+};
+exports.purgeProduct = async (req, res) => {
+  try {
     // Keep reviews: stamp the product name on them before the FK nulls product_id
     await db.query(
       `UPDATE reviews
@@ -476,7 +515,7 @@ exports.deleteProduct = async (req, res) => {
       [req.params.id]
     );
     const result = await db.query(
-      'DELETE FROM products WHERE id = $1 RETURNING id',
+      'DELETE FROM products WHERE id = $1 AND deleted_at IS NOT NULL RETURNING id',
       [req.params.id]
     );
     if (!result.rows.length) return res.status(404).json({ msg: 'Product not found' });
@@ -630,7 +669,7 @@ exports.getStats = async (req, res) => {
           AND status NOT IN ('cancelled', 'pending')
       `, [pFrom.toISOString(), pTo.toISOString()]),
 
-      db.query(`SELECT COUNT(*) FROM products`),
+      db.query(`SELECT COUNT(*) FROM products WHERE deleted_at IS NULL`),
       db.query(`SELECT COUNT(*) FROM users WHERE role != 'admin'`),
 
       db.query(`
@@ -658,7 +697,7 @@ exports.getStats = async (req, res) => {
         FROM products p
         LEFT JOIN orders o
           ON o.items_snapshot::text ILIKE '%"product_id":' || p.id || '%'
-        GROUP BY p.id
+        WHERE p.deleted_at IS NULL GROUP BY p.id
         ORDER BY order_count DESC, p.created_at DESC LIMIT 5
       `),
 
@@ -671,7 +710,7 @@ exports.getStats = async (req, res) => {
             p.stock
           ) AS stock
         FROM products p
-        WHERE COALESCE(
+        WHERE p.deleted_at IS NULL AND COALESCE(
           (SELECT SUM(pv.stock) FROM product_variants pv WHERE pv.product_id = p.id),
           p.stock
         ) <= 5

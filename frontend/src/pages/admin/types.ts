@@ -5,6 +5,7 @@
 // ── Core entities ─────────────────────────────────────────────────────────────
 
 export interface Product {
+  category_name?: string;
   id:          number;
   name:        string;
   price:       string;

@@ -75,6 +75,8 @@ exports.addToCart = async (req, res) => {
         selected_size  = vr.rows[0].size  || null;
       }
     }
+    const live = await db.query('SELECT 1 FROM products WHERE id = $1 AND deleted_at IS NULL', [product_id]);
+    if (!live.rows.length) return res.status(404).json({ msg: 'Product no longer available' });
     // Check if the exact same product + color + size combo already exists
     const existing = await db.query(
       `SELECT * FROM cart_items
@@ -268,7 +270,7 @@ exports.metaCheckout = async (req, res) => {
     const cartId = await getOrCreateCart(req.user.id);
     const added  = [];
     for (const w of wanted.values()) {
-      const pr = await db.query('SELECT id, stock_quantity, stock FROM products WHERE id = $1', [w.productId]);
+      const pr = await db.query('SELECT id, stock_quantity, stock FROM products WHERE id = $1 AND deleted_at IS NULL', [w.productId]);
       if (pr.rows.length === 0) { skipped.push({ id: w.id, reason: 'unknown_product' }); continue; }
       const vr = await db.query('SELECT id, color, size, stock FROM product_variants WHERE product_id = $1', [w.productId]);
       let color = null;
@@ -372,7 +374,7 @@ exports.metaCheckoutPreview = async (req, res) => {
       const requested = parseInt(m[3], 10);
 
       const pr = await db.query(
-        'SELECT id, name, price, sale_price, sale_ends_at, image_url FROM products WHERE id = $1',
+        'SELECT id, name, price, sale_price, sale_ends_at, image_url FROM products WHERE id = $1 AND deleted_at IS NULL',
         [productId]
       );
       if (pr.rows.length === 0) { skipped.push({ id: entry, reason: 'unknown_product' }); continue; }

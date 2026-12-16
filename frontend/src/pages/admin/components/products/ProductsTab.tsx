@@ -1,5 +1,6 @@
-﻿import React, { useState } from 'react';
+﻿import { useState } from 'react';
 import axios from 'axios';
+import { BinView } from './BinView';
 import type { Product } from '../../types';
 import { T } from '../../constants';
 import { authH } from '../../utils';
@@ -175,9 +176,9 @@ function ProductRow({ product: p, onEdit, onDelete, onStockSaved, showToast }: {
 
         {/* Meta pills */}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
-          {p.category && (
+          {p.category_name && (
             <span style={{ fontFamily: 'Jost,sans-serif', fontSize: 10, color: T.grey1, background: T.grey5, border: `1px solid ${T.grey3}`, borderRadius: 20, padding: '2px 8px' }}>
-              {p.category}
+              {p.category_name}
             </span>
           )}
           <span style={{ fontFamily: 'Jost,sans-serif', fontSize: 10, color: T.grey1 }}>
@@ -268,6 +269,8 @@ export function ProductsTab({ products, onAddNew, onEdit, onDelete, onStockSaved
   const [sortBy,   setSortBy]   = useState<'name' | 'price' | 'stock' | 'margin'>('name');
   const [sortDir,  setSortDir]  = useState<'asc' | 'desc'>('asc');
 
+  const [showBin, setShowBin] = useState(false);
+
   const toggleSort = (col: typeof sortBy) => {
     if (sortBy === col) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
     else { setSortBy(col); setSortDir('asc'); }
@@ -276,7 +279,7 @@ export function ProductsTab({ products, onAddNew, onEdit, onDelete, onStockSaved
   const filtered = products
     .filter(p =>
       p.name.toLowerCase().includes(search.toLowerCase()) ||
-      (p.category || '').toLowerCase().includes(search.toLowerCase())
+      (p.category_name || '').toLowerCase().includes(search.toLowerCase())
     )
     .sort((a, b) => {
       let av: number | string = 0, bv: number | string = 0;
@@ -309,6 +312,8 @@ export function ProductsTab({ products, onAddNew, onEdit, onDelete, onStockSaved
     </button>
   );
 
+  if (showBin) return <BinView onBack={() => setShowBin(false)} onRestored={onStockSaved} showToast={showToast} />;
+
   // Cost price coverage stat
   const withCost = products.filter(p => p.cost_price && parseFloat(String(p.cost_price)) > 0).length;
 
@@ -323,6 +328,7 @@ export function ProductsTab({ products, onAddNew, onEdit, onDelete, onStockSaved
           </h1>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button className="btn btn-secondary" style={{ background: T.grey5, color: T.black, border: `1px solid ${T.grey3}` }} onClick={() => setShowBin(true)}>🗑 Bin</button>
           {/* Cost coverage hint */}
           {products.length > 0 && withCost < products.length && (
             <div style={{ fontFamily: 'Jost,sans-serif', fontSize: 12, padding: '7px 12px', borderRadius: 8, background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', fontWeight: 600 }}>
