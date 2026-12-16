@@ -162,7 +162,17 @@ exports.getProductById = async (req, res) => {
      product.variants = variantResult.rows;
 
     if (product.variants.length > 0) {
-      product.colors = [...new Set(product.variants.map(v => v.color).filter(Boolean))];
+      const variantColors = product.variants.map(v => v.color).filter(Boolean);
+      const imageColors   = (product.image_colors || []).map(c => String(c || '').trim()).filter(Boolean);
+
+      // union: stored colours + variant colours + photo-tagged colours
+      const seenColors = new Set();
+      product.colors = [...(product.colors || []), ...variantColors, ...imageColors].filter(c => {
+        const k = String(c).toLowerCase();
+        if (seenColors.has(k)) return false;
+        seenColors.add(k);
+        return true;
+      });
       product.sizes  = [...new Set(product.variants.map(v => v.size).filter(Boolean))];
     }
 

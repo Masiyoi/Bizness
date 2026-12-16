@@ -336,11 +336,27 @@ export function AddProductWizard({ onClose, onSaved, editProduct }: WizardProps)
   // never on every keystroke (avoids adding "w", "wh", "whi"... while typing)
   const commitColorTag = (tag: string) => {
     const val = tag.trim();
-    if (!val || colors.includes(val)) return;
+    if (!val || colors.some(c => c.toLowerCase() === val.toLowerCase())) return;
     const next = [...colors, val];
     setColors(next);
     syncVariants(next, sizes);
   };
+  // Merge every photo's colour tag into the Colours list (case-insensitive).
+  // Runs when leaving Step 1 so a tag is never lost if blur/Enter was skipped.
+  const mergePhotoColors = () => {
+    const tags = [...existingImgColors, ...newImgColors]
+      .map(c => (c || '').trim())
+      .filter(Boolean);
+    const merged = [...colors];
+    for (const t of tags) {
+      if (!merged.some(c => c.toLowerCase() === t.toLowerCase())) merged.push(t);
+    }
+    if (merged.length !== colors.length) {
+      setColors(merged);
+      syncVariants(merged, sizes);
+    }
+  };
+
   // Trim on blur so the stored image_colors value exactly matches the
   // trimmed value pushed into `colors` — trailing/leading spaces caused
   // silent swatch-matching failures on the product page.
@@ -411,11 +427,14 @@ export function AddProductWizard({ onClose, onSaved, editProduct }: WizardProps)
       fd.append('features',    JSON.stringify([]));
       fd.append('colors',      JSON.stringify(colors));
       fd.append('sizes',       JSON.stringify(sizes));
-      fd.append('variants',    JSON.stringify(variants.filter(v => v.stock > 0 || v.sku)));
+      fd.append('variants',    JSON.stringify(variants));
       fd.append('complete_the_look', JSON.stringify(completeTheLook));
       if (editProduct) fd.append('existingImages', JSON.stringify(existingImgs));
-      if (editProduct) fd.append('existingImageColors', JSON.stringify(existingImgColors));
-      fd.append('imageColors', JSON.stringify(newImgColors));
+      if (editProduct) fd.append(
+        'existingImageColors',
+        JSON.stringify(existingImgs.map((_, i) => (existingImgColors[i] || '').trim()))
+      );
+      fd.append('imageColors', JSON.stringify(files.map((_, i) => (newImgColors[i] || '').trim())));
       fd.append('sale_price',   isFlashSale && salePrice ? salePrice : '');
       fd.append('sale_ends_at', isFlashSale && saleEndsAt ? new Date(saleEndsAt).toISOString() : '');
       files.forEach(f => fd.append('images', f));
@@ -628,7 +647,7 @@ export function AddProductWizard({ onClose, onSaved, editProduct }: WizardProps)
 
               <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
                 <button onClick={onClose} style={ghostBtn}>Cancel</button>
-                <button onClick={() => setStep(2)} disabled={!editProduct && !step1Ok} style={{ ...primaryBtn, opacity: (!editProduct && !step1Ok) ? 0.4 : 1, cursor: (!editProduct && !step1Ok) ? 'not-allowed' : 'pointer' }}>
+                <button onClick={() => { mergePhotoColors(); setStep(2); }} disabled={!editProduct && !step1Ok} style={{ ...primaryBtn, opacity: (!editProduct && !step1Ok) ? 0.4 : 1, cursor: (!editProduct && !step1Ok) ? 'not-allowed' : 'pointer' }}>
                   {totalImgs > 0 ? `Continue with ${totalImgs} photo${totalImgs !== 1 ? 's' : ''} →` : editProduct ? 'Continue →' : 'Add at least 1 photo'}
                 </button>
               </div>
