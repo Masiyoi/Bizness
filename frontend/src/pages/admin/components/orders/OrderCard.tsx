@@ -107,9 +107,15 @@ export function OrderCard({ order: o, onView, onUpdate, staffMode = false, onTog
   };
   const isPacked = !!(o as any).packed_at;
   const canPack  = staffMode && o.status !== 'cancelled' && o.tracking_status !== 'Payment Failed';
-  const theme = isPacked
-    ? { bg: '#D1FAE5', border: '#10B981', text: T.black, muted: '#047857', badgeBg: T.white, badgeCol: '#047857', badgeBorder: '#10B981' }
-    : baseTheme;
+  const isDelivered =
+    o.tracking_status === 'Delivered' ||
+    String(o.status).toLowerCase() === 'delivered';
+  // Delivered is terminal: it always beats the packed (green) theme
+  const theme = isDelivered
+    ? TRACKING_CARD_THEME['Delivered']
+    : isPacked
+      ? { bg: '#D1FAE5', border: '#10B981', text: T.black, muted: '#047857', badgeBg: T.white, badgeCol: '#047857', badgeBorder: '#10B981' }
+      : baseTheme;
   const items = parseItemsSnapshot(o.items_snapshot);
   const preview = items.slice(0, 3);
 
