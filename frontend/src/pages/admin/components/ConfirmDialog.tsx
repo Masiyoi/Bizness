@@ -37,7 +37,7 @@ export function ConfirmDialog({
         animation: 'wizardIn 0.25s cubic-bezier(.34,1.56,.64,1)',
       }}>
         <div style={{ fontSize: 32, marginBottom: 14, textAlign: 'center' }}>
-          {confirmDanger ? <img src={deleteIcon} alt="" style={{ width: 36, height: 36, objectFit: 'contain' }} /> : '\u26A0\uFE0F'}
+          {confirmDanger ? <img src={deleteIcon} alt="" style={{ width: 36, height: 36, objectFit: 'contain', display: 'block', margin: '0 auto' }} /> : '\u26A0\uFE0F'}
         </div>
         <h3 style={{
           fontFamily: "'Cormorant Garamond', serif",
