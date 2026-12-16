@@ -10,6 +10,7 @@ interface AdminMobileNavProps {
   activeOrders:  number;
   customerCount: number;
   onRefresh:     () => void;
+  extraCounts?:  Partial<Record<Tab, number>>;
 }
 
 const BADGES: Partial<Record<Tab, (p: AdminMobileNavProps) => number | null>> = {
@@ -194,7 +195,7 @@ export function AdminMobileNav(props: AdminMobileNavProps) {
           {getNavItems().map(item => {
             const isActive = tab === item.id;
             const badgeFn  = BADGES[item.id];
-            const badge    = badgeFn ? badgeFn(props) : null;
+            const badge    = badgeFn ? badgeFn(props) : (props.extraCounts?.[item.id] || null);
 
             return (
               <button

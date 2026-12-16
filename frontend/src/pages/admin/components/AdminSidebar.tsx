@@ -10,6 +10,7 @@ interface AdminSidebarProps {
   activeOrders:  number;
   customerCount: number;
   onRefresh:     () => void;
+  extraCounts?:  Partial<Record<Tab, number>>;
 }
 
 const BADGES: Partial<Record<Tab, (p: AdminSidebarProps) => number | null>> = {
@@ -19,10 +20,10 @@ const BADGES: Partial<Record<Tab, (p: AdminSidebarProps) => number | null>> = {
 };
 
 export function AdminSidebar({
-  tab, setTab, productCount, activeOrders, customerCount, onRefresh,
+  tab, setTab, productCount, activeOrders, customerCount, onRefresh, extraCounts,
 }: AdminSidebarProps) {
   const navigate = useNavigate();
-  const props    = { tab, setTab, productCount, activeOrders, customerCount, onRefresh };
+  const props    = { tab, setTab, productCount, activeOrders, customerCount, onRefresh, extraCounts };
 
   return (
     <aside
@@ -78,7 +79,7 @@ export function AdminSidebar({
         {getNavItems().map(item => {
           const isActive = tab === item.id;
           const badgeFn  = BADGES[item.id];
-          const badge    = badgeFn ? badgeFn(props) : null;
+          const badge    = badgeFn ? badgeFn(props) : (extraCounts?.[item.id] || null);
 
           return (
             <button
