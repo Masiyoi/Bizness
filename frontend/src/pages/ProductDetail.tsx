@@ -19,6 +19,8 @@ import bookmarkIcon from '../assets/bookmark.png';
 import addedIcon from '../assets/added.png';
 import bookmarkedIcon from '../assets/bookmarked.png';
 import zoomInIcon from '../assets/zoom-in.png';
+import HomeReviews from '../components/home/HomeReviews';
+import { readUser } from '../constants/theme';
 import ProductCard    from '../components/home/ProductCard';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -2096,6 +2098,7 @@ export default function ProductDetail() {
         </div>
       </div>
 
+      <HomeReviews isAdmin={readUser()?.role === 'admin'} />
       <Gallery/>
       <InstagramStrip handle="@plugwalkstudio" profileUrl="https://www.instagram.com/plugwalkstudio?stkn=MXE5bHNucTNraHY0OA==" limit={12}/>
       <Footer/>

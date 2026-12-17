@@ -9,6 +9,8 @@ import ProductCard from '../../components/home/ProductCard';
 import Ornament    from '../../components/ui/Ornament';
 import { readUser } from '../../constants/theme';
 import emptyIcon from '../../assets/empty.png';
+import HomeReviews from '../../components/home/HomeReviews';
+import InstagramStrip from '../../components/common/InstagramStrip';
 import type { Product, User } from '../../constants/theme';
 
 type Gender = 'men' | 'women';
@@ -626,6 +628,8 @@ export default function CategoryPage({
         </div>
       )}
 
+      <HomeReviews isAdmin={user?.role === 'admin'} />
+      <InstagramStrip handle="@plugwalkstudio" profileUrl="https://www.instagram.com/plugwalk.studio?stkn=MXE5bHNucTNraHY0OA==" limit={12} />
       <Footer />
     </div>
   );
