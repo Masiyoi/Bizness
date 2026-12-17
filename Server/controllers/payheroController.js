@@ -105,7 +105,7 @@ const fulfillPayHeroPayment = async (checkoutRequestId, confirmationCode) => {
     [payment.user_id]
   );
 
-  const itemsArray = cartRes.rows.map(item => ({
+  const itemsArray = shippingMeta.pos_items || cartRes.rows.map(item => ({
     id:             item.id,
     product_id:     item.product_id,
     name:           item.name,
@@ -198,18 +198,18 @@ const fulfillPayHeroPayment = async (checkoutRequestId, confirmationCode) => {
 
   await decrementStockForItems(itemsArray);
 
-  await db.query(
+  if (!shippingMeta.pos_sale) await db.query(
     `DELETE FROM cart_items
      WHERE cart_id = (SELECT id FROM carts WHERE user_id = $1)`,
     [payment.user_id]
   );
 
- await awardOrderPoints(payment.user_id, payment.amount);
+ if (!shippingMeta.pos_sale) await awardOrderPoints(payment.user_id, payment.amount);
   await markGoldDiscountCodeUsed(discountCodeId);
 
   // Instant "Order confirmed" summary email. Fire-and-forget: a mail failure must never affect fulfilment.
   // (The "please review" email goes out 48h later from utils/reviewEmailJob.js.)
-  sendOrderConfirmationEmail({
+  if (!shippingMeta.pos_sale) sendOrderConfirmationEmail({
     userId: payment.user_id,
     email: shipping.email,
     name: shipping.firstName,
@@ -234,7 +234,7 @@ const fulfillPayHeroPayment = async (checkoutRequestId, confirmationCode) => {
   // shipping_meta (see stkPush below). Phone is normalized the same way the
   // payment payload itself is (formatPhone/safeFormatPhone), since Meta
   // matches on E.164-style digits, not however the customer typed it.
-  sendMetaEvent({
+  if (!shippingMeta.pos_sale) sendMetaEvent({
     eventName: 'Purchase',
     eventId: `purchase-${reservedOrderNumber || newOrderId}`,
     userData: {
@@ -522,7 +522,7 @@ exports.payHeroCallback = async (req, res) => {
             [payment.user_id]
           );
 
-          const itemsArray = cartRes.rows.map(item => ({
+          const itemsArray = shippingMeta.pos_items || cartRes.rows.map(item => ({
             id:             item.id,
             product_id:     item.product_id,
             name:           item.name,
@@ -613,5 +613,103 @@ exports.getPayHeroStatus = async (req, res) => {
   } catch (err) {
     console.error('PayHero status error:', err.message);
     return res.status(500).json({ msg: 'Server error' });
+  }
+};
+// Staff point of sale: the coupon always comes from the logged-in staff account
+const staffCoupon = async (userId) => {
+  const r = await db.query(
+    `SELECT coupon_code FROM salespersons WHERE user_id = $1 AND status = 'active' LIMIT 1`,
+    [userId]
+  );
+  return r.rows[0]?.coupon_code || null;
+};
+exports.posMe = async (req, res) => {
+  try {
+    res.json({ coupon: await staffCoupon(req.user.id) });
+  } catch (err) {
+    console.error('posMe error:', err.message);
+    res.status(500).json({ msg: 'Server error' });
+  }
+};
+exports.posStkPush = async (req, res) => {
+  const { items, customer_name, phone } = req.body || {};
+  const name = String(customer_name || '').trim().slice(0, 100);
+  if (!name || !phone) return res.status(400).json({ msg: 'Customer name and phone are required' });
+  if (!Array.isArray(items) || !items.length || items.length > 25) {
+    return res.status(400).json({ msg: 'Add between 1 and 25 items' });
+  }
+  let formattedPhone;
+  try { formattedPhone = formatPhone(String(phone)); }
+  catch (err) { return res.status(400).json({ msg: err.message }); }
+  try {
+    const coupon = await staffCoupon(req.user.id);
+    if (!coupon && req.user.role === 'staff') {
+      return res.status(400).json({ msg: 'You have no active coupon code. Ask the admin.' });
+    }
+    const lines = [];
+    const seen = new Set();
+    let total = 0;
+    for (const [index, item] of items.entries()) {
+      const productId = Number(item.product_id);
+      const variantId = item.variant_id ? Number(item.variant_id) : null;
+      const quantity  = Number(item.quantity);
+      const key = `${productId}-${variantId}`;
+      if (!Number.isInteger(productId) || !Number.isInteger(quantity) || quantity < 1 || seen.has(key)) {
+        return res.status(400).json({ msg: 'Invalid item in sale' });
+      }
+      seen.add(key);
+      const pr = await db.query(
+        `SELECT id, name, image_url, category, stock,
+                CASE WHEN sale_price IS NOT NULL AND sale_price < price
+                      AND (sale_ends_at IS NULL OR sale_ends_at > NOW())
+                     THEN sale_price ELSE price END AS effective_price
+         FROM products WHERE id = $1 AND deleted_at IS NULL`,
+        [productId]
+      );
+      const p = pr.rows[0];
+      if (!p) return res.status(400).json({ msg: 'A product is no longer available' });
+      const vr = await db.query('SELECT id, color, size, stock FROM product_variants WHERE product_id = $1', [productId]);
+      const variant = vr.rows.find(v => Number(v.id) === variantId) || null;
+      if (vr.rows.length && !variant) return res.status(400).json({ msg: `Choose a colour/size for ${p.name}` });
+      const stock = Number(variant ? variant.stock : p.stock);
+      if (quantity > stock) return res.status(400).json({ msg: `Only ${stock} left of ${p.name}` });
+      total += Number(p.effective_price) * quantity;
+      lines.push({
+        id: index + 1, product_id: p.id, name: p.name, price: p.effective_price,
+        image_url: p.image_url, category: p.category, quantity,
+        selected_color: variant?.color || null, selected_size: variant?.size || null,
+      });
+    }
+    const amount = Math.ceil(total);
+    const externalReference = `POS-${req.user.id}-${Date.now()}`;
+    const phRes = await axios.post(`${PAYHERO_BASE}/payments`, {
+      amount,
+      phone_number: formattedPhone,
+      channel_id: Number(process.env.PAYHERO_CHANNEL_ID),
+      provider: 'm-pesa',
+      external_reference: externalReference,
+      customer_name: name,
+      callback_url: process.env.PAYHERO_CALLBACK_URL,
+    }, { headers: { Authorization: getAuthHeader(), 'Content-Type': 'application/json' } });
+    const { success, reference, CheckoutRequestID } = phRes.data;
+    if (!success || !CheckoutRequestID) return res.status(400).json({ msg: 'Failed to send the payment prompt' });
+    await db.query(
+      `INSERT INTO payments
+         (user_id, checkout_request_id, merchant_request_id, amount, phone,
+          status, delivery_zone, delivery_fee, shipping_meta, payment_method)
+       VALUES ($1, $2, $3, $4, $5, 'pending', 'pickup', 0, $6, 'payhero')`,
+      [
+        req.user.id, CheckoutRequestID, reference, amount, formattedPhone,
+        JSON.stringify({
+          pos_sale: true, pos_items: lines, delivery_zone: 'pickup',
+          shipping: { firstName: name, phone: formattedPhone },
+          affiliate_code: coupon, external_reference: externalReference,
+        }),
+      ]
+    );
+    res.json({ checkoutRequestId: CheckoutRequestID, amount });
+  } catch (err) {
+    console.error('posStkPush error:', err.response?.data || err.message);
+    res.status(500).json({ msg: 'Payment initiation failed. Try again.' });
   }
 };

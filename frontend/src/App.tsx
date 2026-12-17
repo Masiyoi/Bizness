@@ -20,6 +20,7 @@ import ResetPassword  from './pages/ResetPassword';
 
 // ── Admin ──────────────────────────────────────────────────────────────────────
 import AdminDashboard from './pages/admin/AdminDashboard';
+import StaffPOS from './pages/admin/StaffPOS';
 
 // ── Profile ────────────────────────────────────────────────────────────────────
 import ProfileLayout  from './pages/profile/ProfileLayout';
@@ -301,6 +302,7 @@ export default function App() {
         <Route path="/admin/overview" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
         <Route path="/admin/orders"   element={<AdminRoute><AdminDashboard /></AdminRoute>} />
         <Route path="/admin/products" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+        <Route path="/admin/pos" element={<AdminRoute><StaffPOS /></AdminRoute>} />
 
         {/* ── 404 ─────────────────────────────────────────────────────────────── */}
         <Route path="*" element={<NotFound />} />

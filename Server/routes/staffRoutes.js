@@ -6,4 +6,7 @@ router.use(auth, staffOrAdmin);
 router.get('/overview', c.getOverview);
 router.get('/orders', c.getOrders);
 router.patch('/orders/:id/packed', c.setPacked);
+const pos = require('../controllers/payheroController');
+router.get('/pos/me', pos.posMe);
+router.post('/pos/stk-push', pos.posStkPush);
 module.exports = router;
