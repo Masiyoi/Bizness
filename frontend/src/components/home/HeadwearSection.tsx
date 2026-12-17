@@ -15,8 +15,7 @@ interface HeadwearSectionProps {
   onWishlistToggle: (id: number) => void;
 }
 
-// TODO: swap for a real headwear cover photo (Cloudinary or local asset).
-const COVER_IMAGE = 'https://res.cloudinary.com/dfiy43f01/image/upload/v1784537952/c5cb3aea22541cd7df99b5fe5779cc8d_t3kmwe.jpg';
+const COVER_IMAGE = '/headgearimg.jpg';
 
 export default function HeadwearSection({
   products, onExplore, cartIds, wishlist, isAdmin, onCartToggle, onWishlistToggle,
