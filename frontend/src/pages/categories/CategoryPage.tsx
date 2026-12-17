@@ -244,6 +244,7 @@ export default function CategoryPage({
   const [navSpacerHeight, setNavSpacerHeight] = useState(96);
   const [activeFilter, setActiveFilter] = useState(0);
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
 
   // ── Resolve display name from the same tree the navbar uses ─────
   useEffect(() => {
@@ -384,7 +385,8 @@ export default function CategoryPage({
   }, []);
 
   // ── Sort ─────────────────────────────────────────────────────
-  const sorted = [...products].sort((a, b) => {
+  const matches = products.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const sorted = matches.sort((a, b) => {
     if (sortBy === 'price-asc')  return Number(a.price) - Number(b.price);
     if (sortBy === 'price-desc') return Number(b.price) - Number(a.price);
     if (sortBy === 'newest')     return b.id - a.id;
@@ -406,7 +408,8 @@ export default function CategoryPage({
     out.push(totalPages);
     return out;
   })();
-  useEffect(() => { setPage(1); }, [sortBy, activeFilter, slug, gender, department, apiEndpoint]);
+  useEffect(() => { setPage(1); }, [search, sortBy, activeFilter, slug, gender, department, apiEndpoint]);
+  useEffect(() => { setSearch(''); }, [slug, gender, department, apiEndpoint]);
   const goToPage = (n: number) => {
     setPage(n);
     document.getElementById('cat-products-top')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -516,6 +519,22 @@ export default function CategoryPage({
       </div>
 
       {/* ── Products ── */}
+      <div className="px-[5%] pt-4 flex items-center gap-3">
+        <span className="text-[15px] text-[#888] shrink-0">&#8981;</span>
+        <input
+          className="flex-1 min-w-0 bg-transparent border-none outline-none text-[13px] font-light text-[#0A0A0A] placeholder:text-[#888]"
+          style={{ fontFamily: "'DM Sans', system-ui, sans-serif" }}
+          placeholder="Search products..."
+          aria-label="Search products"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+        />
+        {search && (
+          <button type="button" className="font-sans text-[11px] text-[#888] whitespace-nowrap" onClick={() => setSearch('')}>
+            {sorted.length} result{sorted.length !== 1 ? 's' : ''} &middot; clear &times;
+          </button>
+        )}
+      </div>
       <div className="px-[5%] py-8">
         {loading && (
           <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
@@ -532,7 +551,10 @@ export default function CategoryPage({
           </div>
         )}
 
-        {!loading && sorted.length === 0 && (
+        {!loading && sorted.length === 0 && search && (
+          <p className="font-sans text-[13px] text-muted text-center py-20">No results for "{search}"</p>
+        )}
+        {!loading && sorted.length === 0 && !search && (
           <div className="text-center py-20">
             <img src={emptyIcon} alt="No products available" className="w-20 h-20 mx-auto mb-4 opacity-70 object-contain" />
             <p className="font-sans font-bold text-[16px] text-navy mb-2">No products here yet</p>

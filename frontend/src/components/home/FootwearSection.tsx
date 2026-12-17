@@ -52,6 +52,7 @@ export default function FootwearSection({
 }: FootwearSectionProps) {
   const [gender, setGender]       = useState<Gender>('women');
   const [activeSub, setActiveSub] = useState('all');
+  const [search, setSearch]       = useState('');
   const [page, setPage]           = useState(1);
   const cols    = useGridColumns();
   const perPage = cols * MAX_ROWS;
@@ -63,13 +64,14 @@ export default function FootwearSection({
       .filter(p =>
         p.category_department === 'footwear' &&
         p.category_gender === gender &&
-        (activeSub === 'all' || p.category_slug === activeSub)
+        (activeSub === 'all' || p.category_slug === activeSub) &&
+        p.name.toLowerCase().includes(search.trim().toLowerCase())
       );
-  }, [products, gender, activeSub]);
+  }, [products, gender, activeSub, search]);
 
   const totalPages = Math.ceil(filtered.length / perPage);
   const paginated  = filtered.slice((page - 1) * perPage, page * perPage);
-  useEffect(() => { setPage(1); }, [gender, activeSub, perPage]);
+  useEffect(() => { setPage(1); }, [gender, activeSub, search, perPage]);
   const switchGender = (g: Gender) => { setGender(g); setActiveSub('all'); };
 
   return (
@@ -105,8 +107,23 @@ export default function FootwearSection({
         </div>
       )}
 
+      <div className="lp-search-wrap" style={{ padding: '0 0 20px' }}>
+        <span className="lp-search-icon">&#8981;</span>
+        <input
+          className="lp-search"
+          placeholder="Search footwear..."
+          aria-label="Search footwear"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+        />
+        {search && (
+          <span className="lp-result-count" style={{ cursor: 'pointer' }} onClick={() => setSearch('')}>
+            {filtered.length} result{filtered.length !== 1 ? 's' : ''} &middot; clear &times;
+          </span>
+        )}
+      </div>
       {filtered.length === 0 ? (
-        <p className="fw-empty">No footwear here yet check back soon.</p>
+        <p className="fw-empty">{search ? `No results for "${search}"` : 'No footwear here yet check back soon.'}</p>
       ) : (
         <div className="fw-grid">
           {paginated.map(product => (
