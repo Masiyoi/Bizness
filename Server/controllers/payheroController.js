@@ -1,4 +1,5 @@
 const axios = require('axios');
+const { buildPosSale, posMeta, ZONE_FEES } = require('../utils/posSale');
 const db    = require('../config/db');
 const { generateOrderNumber } = require('../services/orderNumber');
 const { calculateFirstOrderDiscount, calculateOrderDiscount } = require('./discountController');
@@ -354,7 +355,7 @@ exports.stkPush = async (req, res) => {
     );
 
     discountInfo = await calculateOrderDiscount(userId, subtotal, discount_code);
-    deliveryOverride = await getShippingOverride(userId, subtotal, delivery_fee);
+    deliveryOverride = await getShippingOverride(userId, subtotal, ZONE_FEES[delivery_zone] ?? 400);
     const total  = discountInfo.discountedSubtotal + deliveryOverride.deliveryFee;
     roundedAmount = Math.ceil(total);
   } catch (err) {
@@ -632,63 +633,19 @@ exports.posMe = async (req, res) => {
   }
 };
 exports.posStkPush = async (req, res) => {
-  const { items, customer_name, phone } = req.body || {};
-  const name = String(customer_name || '').trim().slice(0, 100);
-  if (!name || !phone) return res.status(400).json({ msg: 'Customer name and phone are required' });
-  if (!Array.isArray(items) || !items.length || items.length > 25) {
-    return res.status(400).json({ msg: 'Add between 1 and 25 items' });
-  }
-  let formattedPhone;
-  try { formattedPhone = formatPhone(String(phone)); }
-  catch (err) { return res.status(400).json({ msg: err.message }); }
   try {
-    const coupon = await staffCoupon(req.user.id);
-    if (!coupon && req.user.role === 'staff') {
-      return res.status(400).json({ msg: 'You have no active coupon code. Ask the admin.' });
-    }
-    const lines = [];
-    const seen = new Set();
-    let total = 0;
-    for (const [index, item] of items.entries()) {
-      const productId = Number(item.product_id);
-      const variantId = item.variant_id ? Number(item.variant_id) : null;
-      const quantity  = Number(item.quantity);
-      const key = `${productId}-${variantId}`;
-      if (!Number.isInteger(productId) || !Number.isInteger(quantity) || quantity < 1 || seen.has(key)) {
-        return res.status(400).json({ msg: 'Invalid item in sale' });
-      }
-      seen.add(key);
-      const pr = await db.query(
-        `SELECT id, name, image_url, category, stock,
-                CASE WHEN sale_price IS NOT NULL AND sale_price < price
-                      AND (sale_ends_at IS NULL OR sale_ends_at > NOW())
-                     THEN sale_price ELSE price END AS effective_price
-         FROM products WHERE id = $1 AND deleted_at IS NULL`,
-        [productId]
-      );
-      const p = pr.rows[0];
-      if (!p) return res.status(400).json({ msg: 'A product is no longer available' });
-      const vr = await db.query('SELECT id, color, size, stock FROM product_variants WHERE product_id = $1', [productId]);
-      const variant = vr.rows.find(v => Number(v.id) === variantId) || null;
-      if (vr.rows.length && !variant) return res.status(400).json({ msg: `Choose a colour/size for ${p.name}` });
-      const stock = Number(variant ? variant.stock : p.stock);
-      if (quantity > stock) return res.status(400).json({ msg: `Only ${stock} left of ${p.name}` });
-      total += Number(p.effective_price) * quantity;
-      lines.push({
-        id: index + 1, product_id: p.id, name: p.name, price: p.effective_price,
-        image_url: p.image_url, category: p.category, quantity,
-        selected_color: variant?.color || null, selected_size: variant?.size || null,
-      });
-    }
-    const amount = Math.ceil(total);
+    const sale = await buildPosSale(req.user, req.body || {});
+    let formattedPhone;
+    try { formattedPhone = formatPhone(String(req.body.mpesa_phone || req.body.contact_phone)); }
+    catch (err) { return res.status(400).json({ msg: err.message }); }
     const externalReference = `POS-${req.user.id}-${Date.now()}`;
     const phRes = await axios.post(`${PAYHERO_BASE}/payments`, {
-      amount,
+      amount: sale.amount,
       phone_number: formattedPhone,
       channel_id: Number(process.env.PAYHERO_CHANNEL_ID),
       provider: 'm-pesa',
       external_reference: externalReference,
-      customer_name: name,
+      customer_name: sale.customerName,
       callback_url: process.env.PAYHERO_CALLBACK_URL,
     }, { headers: { Authorization: getAuthHeader(), 'Content-Type': 'application/json' } });
     const { success, reference, CheckoutRequestID } = phRes.data;
@@ -697,19 +654,15 @@ exports.posStkPush = async (req, res) => {
       `INSERT INTO payments
          (user_id, checkout_request_id, merchant_request_id, amount, phone,
           status, delivery_zone, delivery_fee, shipping_meta, payment_method)
-       VALUES ($1, $2, $3, $4, $5, 'pending', 'pickup', 0, $6, 'payhero')`,
-      [
-        req.user.id, CheckoutRequestID, reference, amount, formattedPhone,
-        JSON.stringify({
-          pos_sale: true, pos_items: lines, delivery_zone: 'pickup',
-          shipping: { firstName: name, phone: formattedPhone },
-          affiliate_code: coupon, external_reference: externalReference,
-        }),
-      ]
+       VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7, $8, 'payhero')`,
+      [req.user.id, CheckoutRequestID, reference, sale.amount, formattedPhone, sale.zone, sale.deliveryFee,
+       posMeta(sale, { external_reference: externalReference })]
     );
-    res.json({ checkoutRequestId: CheckoutRequestID, amount });
+    res.json({ checkoutRequestId: CheckoutRequestID, amount: sale.amount });
   } catch (err) {
     console.error('posStkPush error:', err.response?.data || err.message);
-    res.status(500).json({ msg: 'Payment initiation failed. Try again.' });
+    res.status(err.status || 500).json({
+      msg: err.status ? err.message : (err.response?.data?.error_message || 'Payment initiation failed. Try again.'),
+    });
   }
 };

@@ -46,7 +46,7 @@ export default function AdminDashboard() {
     dateRange, changeDateRange,
   } = useAdminData();
 
-  const [tab,          setTab]          = useState<Tab>('overview');
+  const [tab,          setTab]          = useState<Tab>(() => (isStaff && localStorage.getItem('pos_pending') ? 'pos' : 'overview'));
   const [showWizard,   setShowWizard]   = useState(false);
   const [editProduct,  setEditProduct]  = useState<Product | null>(null);
   const [viewOrder,    setViewOrder]    = useState<Order | null>(null);

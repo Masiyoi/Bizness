@@ -9,4 +9,5 @@ router.patch('/orders/:id/packed', c.setPacked);
 const pos = require('../controllers/payheroController');
 router.get('/pos/me', pos.posMe);
 router.post('/pos/stk-push', pos.posStkPush);
+router.post('/pos/pesapal', require('../controllers/pesapalController').posInitiate);
 module.exports = router;

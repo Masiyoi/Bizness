@@ -1,4 +1,5 @@
 const axios = require('axios');
+const { buildPosSale, posMeta, ZONE_FEES } = require('../utils/posSale');
 const db    = require('../config/db');
 const { generateOrderNumber } = require('../services/orderNumber');
 const { calculateFirstOrderDiscount, calculateOrderDiscount } = require('./discountController');
@@ -126,7 +127,7 @@ const fulfillPesapalPayment = async (orderTrackingId, confirmationCode) => {
     [payment.user_id]
   );
 
-  const itemsArray = cartRes.rows.map(item => ({
+  const itemsArray = shippingMeta.pos_items || cartRes.rows.map(item => ({
     id:             item.id,
     product_id:     item.product_id,
     name:           item.name,
@@ -219,7 +220,7 @@ const fulfillPesapalPayment = async (orderTrackingId, confirmationCode) => {
 
   await decrementStockForItems(itemsArray);
 
-  await db.query(
+  if (!shippingMeta.pos_sale) await db.query(
     `DELETE FROM cart_items
      WHERE cart_id = (SELECT id FROM carts WHERE user_id = $1)`,
     [payment.user_id]
@@ -227,12 +228,12 @@ const fulfillPesapalPayment = async (orderTrackingId, confirmationCode) => {
 
   // Award members-club points now that the order is confirmed and the
   // cart is cleared. No-op for non-members; never throws.
-await awardOrderPoints(payment.user_id, payment.amount);
+if (!shippingMeta.pos_sale) await awardOrderPoints(payment.user_id, payment.amount);
   await markGoldDiscountCodeUsed(discountCodeId);
 
   // Instant "Order confirmed" summary email. Fire-and-forget: a mail failure must never affect fulfilment.
   // (The "please review" email goes out 48h later from utils/reviewEmailJob.js.)
-  sendOrderConfirmationEmail({
+  if (!shippingMeta.pos_sale) sendOrderConfirmationEmail({
     userId: payment.user_id,
     email: shipping.email,
     name: shipping.firstName,
@@ -248,7 +249,7 @@ await awardOrderPoints(payment.user_id, payment.amount);
     receipt: confirmationCode,
   }).catch(() => {});
 
-  sendMetaEvent({
+  if (!shippingMeta.pos_sale) sendMetaEvent({
     eventName: 'Purchase',
     eventId: `purchase-${reservedOrderNumber || newOrderId}`,
     userData: {
@@ -337,7 +338,7 @@ exports.initiatePayment = async (req, res) => {
     );
 
     discountInfo = await calculateOrderDiscount(userId, subtotal, discount_code);
-    deliveryOverride = await getShippingOverride(userId, subtotal, delivery_fee);
+    deliveryOverride = await getShippingOverride(userId, subtotal, ZONE_FEES[delivery_zone] ?? 400);
     const total  = discountInfo.discountedSubtotal + deliveryOverride.deliveryFee;
     roundedAmount = Math.ceil(total);
   } catch (err) {
@@ -545,7 +546,7 @@ exports.pesapalIPN = async (req, res) => {
             [payment.user_id]
           );
 
-          const itemsArray = cartRes.rows.map(item => ({
+          const itemsArray = shippingMeta.pos_items || cartRes.rows.map(item => ({
             id:             item.id,
             product_id:     item.product_id,
             name:           item.name,
@@ -695,5 +696,40 @@ exports.getPesapalStatus = async (req, res) => {
   } catch (err) {
     console.error('Pesapal status error:', err.message);
     return res.status(500).json({ msg: 'Server error' });
+  }
+};// Staff point of sale: Pesapal hosted page opened on the staff device
+exports.posInitiate = async (req, res) => {
+  try {
+    const sale = await buildPosSale(req.user, req.body || {});
+    const token = await getPesapalToken();
+    const notificationId = await registerIPN(token);
+    const merchantReference = `POS-${req.user.id}-${Date.now()}`;
+    const callback = process.env.PESAPAL_POS_CALLBACK_URL
+      || String(process.env.PESAPAL_CALLBACK_URL || '').replace(/checkout.*$/i, 'admin');
+    const orderRes = await axios.post(
+      `${PESAPAL_BASE}/api/Transactions/SubmitOrderRequest`,
+      {
+        id: merchantReference, currency: 'KES', amount: sale.amount,
+        description: 'LukuPrime Order', callback_url: callback, redirect_mode: '',
+        notification_id: notificationId, branch: 'LukuPrime',
+        billing_address: { phone_number: sale.shipping.phone, country_code: 'KE', first_name: sale.customerName, line_1: '', city: '' },
+      },
+      { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' } }
+    );
+    const { order_tracking_id, redirect_url, error } = orderRes.data;
+    if (error || !redirect_url) return res.status(400).json({ msg: error?.message || 'Failed to create Pesapal order' });
+    await db.query(
+      `INSERT INTO payments
+         (user_id, checkout_request_id, merchant_request_id, amount, phone,
+          status, delivery_zone, delivery_fee, shipping_meta, payment_method)
+       VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7, $8, 'pesapal')
+       ON CONFLICT (checkout_request_id) DO NOTHING`,
+      [req.user.id, order_tracking_id, merchantReference, sale.amount, sale.shipping.phone, sale.zone, sale.deliveryFee,
+       posMeta(sale, {})]
+    );
+    res.json({ redirectUrl: redirect_url, orderTrackingId: order_tracking_id, amount: sale.amount });
+  } catch (err) {
+    console.error('posInitiate error:', err.response?.data || err.message);
+    res.status(err.status || 500).json({ msg: err.status ? err.message : 'Payment initiation failed. Try again.' });
   }
 };
