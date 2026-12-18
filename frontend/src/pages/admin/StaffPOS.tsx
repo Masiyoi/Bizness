@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
+import lottie, { type AnimationItem } from 'lottie-web';
 import { T } from './constants';
 import mpesaLogo from '../../assets/M-PESA_LOGO-01.svg';
 import pesapalLogo from '../../assets/pesapal1.png';
@@ -76,6 +77,8 @@ const css = `
 .pos-center{max-width:460px;margin:30px auto;text-align:center}
 .pos-bar{height:4px;background:${T.grey3};border-radius:4px;overflow:hidden;margin:16px 0}
 .pos-bar div{height:100%;background:${T.black};transition:width 1s linear}
+@keyframes posCheckPop{0%{transform:scale(0)}70%{transform:scale(1.2)}100%{transform:scale(1)}}
+.pos-check-pop{animation:posCheckPop 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards}
 `;
 export default function StaffPOS() {
   const [step, setStep]         = useState<Step>('items');
@@ -101,6 +104,22 @@ export default function StaffPOS() {
   const [failMsg, setFailMsg]   = useState('');
   const [doneLines, setDoneLines] = useState<Line[]>([]);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const successAnimRef = useRef<HTMLDivElement | null>(null);
+  const successAnimInstance = useRef<AnimationItem | null>(null);
+  useEffect(() => {
+    if (step !== 'success' || !successAnimRef.current) return;
+    successAnimInstance.current = lottie.loadAnimation({
+      container: successAnimRef.current,
+      renderer: 'svg',
+      loop: true,
+      autoplay: true,
+      path: '/animations/Message%20Sent%20Successfully%20_%20Plane.json',
+    });
+    return () => {
+      successAnimInstance.current?.destroy();
+      successAnimInstance.current = null;
+    };
+  }, [step]);
   const poll = (kind: Method, id: string) => {
     if (timer.current) clearInterval(timer.current);
     const url = kind === 'pesapal' ? `/api/payments/pesapal/status/${id}` : `/api/payments/payhero/status/${id}`;
@@ -377,6 +396,7 @@ export default function StaffPOS() {
       )}
       {step === 'success' && (
         <div className="pos-card pos-center" style={{ textAlign: 'left' }}>
+          <div ref={successAnimRef} className="pos-check-pop" style={{ width: 160, height: 160, margin: '0 auto 8px' }} />
           <div className="pos-title" style={{ textAlign: 'center' }}>Payment received</div>
           <h3 style={{ textAlign: 'center', marginBottom: 14 }}>{money(paidTotal)}</h3>
           {doneLines.map(l => (
