@@ -126,7 +126,7 @@ exports.getProductById = async (req, res) => {
     // browsing — email/phone are simply omitted from user_data in that
     // case, which is expected and fine (IP/user-agent/fbc/fbp still make
     // it through via req).
-    sendMetaEvent({
+    if (!req.query.pos) sendMetaEvent({
       eventName: 'ViewContent',
       eventId: `vc-${product.id}-${Date.now()}`,
       req,

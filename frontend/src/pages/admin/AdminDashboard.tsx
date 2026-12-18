@@ -33,6 +33,7 @@ import { StaffOverview } from './components/staff/StaffOverview';
 import { AdminStaff } from './components/staff/AdminStaff';
 import { StaffOrdersTab } from './components/staff/StaffOrdersTab';
 import SalespersonDashboard from '../profile/SalespersonDashboard';
+import StaffPOS from './StaffPOS';
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -368,6 +369,7 @@ export default function AdminDashboard() {
               {isStaff && tab === 'overview'    && <StaffOverview onGoToOrders={() => setTab('orders')} />}
               {isStaff && tab === 'salesperson' && <SalespersonDashboard user={staffUser} />}
               {isStaff && tab === 'orders'      && <StaffOrdersTab onView={o => setViewOrder(o)} showToast={showToast} />}
+              {isStaff && tab === 'pos' && <StaffPOS />}
               {!isStaff && tab === 'overview' && stats && (
                 <OverviewTab
                   dateRange={dateRange}

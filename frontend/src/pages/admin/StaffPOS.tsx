@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 interface Line { key: string; product_id: number; variant_id: number | null; label: string; price: number; quantity: number; max: number; }
 const box: React.CSSProperties = { width: '100%', padding: 12, border: '1px solid #ddd', borderRadius: 8, marginBottom: 8, fontSize: 15 };
 const btn: React.CSSProperties = { padding: '10px 14px', border: '1px solid #000', background: '#fff', cursor: 'pointer', borderRadius: 6 };
 export default function StaffPOS() {
-  const navigate = useNavigate();
   const [coupon, setCoupon]     = useState<string | null>(null);
   const [products, setProducts] = useState<any[]>([]);
   const [search, setSearch]     = useState('');
@@ -18,7 +16,7 @@ export default function StaffPOS() {
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => {
     axios.get('/api/staff/pos/me').then(r => setCoupon(r.data.coupon)).catch(() => {});
-    axios.get('/api/products').then(r => setProducts(r.data)).catch(() => setMessage('Could not load products'));
+    axios.get('/api/products').then(r => setProducts(r.data)).catch(e => setMessage('Could not load products (' + (e.response?.status ?? e.message) + ')'));
     return () => { if (timer.current) clearInterval(timer.current); };
   }, []);
   const priceOf = (p: any) =>
@@ -36,7 +34,7 @@ export default function StaffPOS() {
   };
   const choose = async (p: any) => {
     try {
-      const { data } = await axios.get(`/api/products/${p.id}`);
+      const { data } = await axios.get(`/api/products/${p.id}?pos=1`);
       if (data.variants?.length) setPicked(data);
       else if (Number(data.stock) > 0) add(data, null);
       else setMessage(`${data.name} is sold out`);
@@ -78,7 +76,6 @@ export default function StaffPOS() {
     : [];
   return (
     <div style={{ maxWidth: 520, margin: '0 auto', padding: 16, fontFamily: "'DM Sans', sans-serif" }}>
-      <button style={btn} onClick={() => navigate('/admin')}>&larr; Dashboard</button>
       <h2 style={{ margin: '16px 0 4px' }}>New sale</h2>
       <p style={{ marginBottom: 12 }}>Coupon: <strong>{coupon || 'none'}</strong></p>
       <fieldset disabled={busy} style={{ border: 'none', padding: 0 }}>
